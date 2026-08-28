@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building a Pothole Detector — A Learn-by-Doing Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1A1D23;
+    --paper:#F4F3EE;
+    --card:#FCFBF8;
+    --detect:#00B39A;
+    --detect-deep:#067567;
+    --caution:#EBA100;
+    --caution-bg:#FBF1D8;
+    --error:#DD5138;
+    --error-bg:#FBEAE4;
+    --muted:#6C7078;
+    --muted-2:#9A9C9F;
+    --line:#E0DDD3;
+    --code-bg:#15171C;
+    --code-panel:#1D2027;
+    --code-text:#E7E5DF;
+    --code-comment:#7C8A94;
+    --code-key:#3ED8BF;
+    --code-str:#EBB84D;
+    --code-num:#F0876A;
+    --code-fn:#8FB8FF;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    font-size:17px;
+    line-height:1.72;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* scroll progress */
+  #progress{
+    position:fixed;top:0;left:0;height:3px;width:0%;
+    background:var(--detect);z-index:100;transition:width .1s linear;
+  }
+  .wrap{max-width:940px;margin:0 auto;padding:0 24px;}
+  .prose{max-width:720px;}
+
+  /* ---------- detection frame signature ---------- */
+  .detect-box{position:relative;}
+  .detect-box > .c{position:absolute;width:16px;height:16px;border:2.5px solid var(--detect);z-index:2;}
+  .detect-box > .tl{top:-3px;left:-3px;border-right:0;border-bottom:0;}
+  .detect-box > .tr{top:-3px;right:-3px;border-left:0;border-bottom:0;}
+  .detect-box > .bl{bottom:-3px;left:-3px;border-right:0;border-top:0;}
+  .detect-box > .br{bottom:-3px;right:-3px;border-left:0;border-top:0;}
+  .detect-tag{
+    position:absolute;top:-3px;left:-3px;transform:translateY(-100%);
+    background:var(--detect);color:#04120F;font-family:"IBM Plex Mono",monospace;
+    font-size:11px;font-weight:600;padding:1px 7px;letter-spacing:.3px;white-space:nowrap;
+  }
+
+  /* ---------- hero ---------- */
+  .hero{padding:72px 0 40px;}
+  .hero-frame{padding:38px 34px;background:var(--card);border:1px solid var(--line);}
+  .kicker{
+    font-family:"IBM Plex Mono",monospace;font-size:12.5px;font-weight:500;
+    letter-spacing:2.5px;text-transform:uppercase;color:var(--detect-deep);margin:0 0 18px;
+  }
+  h1{
+    font-family:"Space Grotesk",sans-serif;font-weight:700;
+    font-size:clamp(30px,5.4vw,50px);line-height:1.04;letter-spacing:-.02em;margin:0 0 18px;
+  }
+  h1 .em{color:var(--detect-deep);}
+  .lede{font-size:19px;color:#33373D;margin:0 0 26px;max-width:640px;}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:10px 8px;}
+  .chip{
+    font-family:"IBM Plex Mono",monospace;font-size:12.5px;padding:5px 11px;
+    background:var(--paper);border:1px solid var(--line);color:var(--muted);
+  }
+  .chip b{color:var(--ink);font-weight:600;}
+
+  /* ---------- section + chapter head ---------- */
+  section{padding:30px 0;border-top:1px solid var(--line);}
+  section:first-of-type{border-top:0;}
+  .chapno{
+    font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;
+    color:var(--detect-deep);letter-spacing:1px;
+    display:inline-block;padding:2px 10px;border:1.5px solid var(--detect);margin-bottom:16px;
+  }
+  h2{
+    font-family:"Space Grotesk",sans-serif;font-weight:700;
+    font-size:clamp(24px,3.6vw,33px);line-height:1.12;letter-spacing:-.015em;margin:0 0 6px;
+  }
+  h3{
+    font-family:"Space Grotesk",sans-serif;font-weight:600;
+    font-size:20px;line-height:1.25;margin:34px 0 8px;
+  }
+  h4{
+    font-family:"IBM Plex Sans",sans-serif;font-weight:600;font-size:16.5px;
+    margin:22px 0 6px;color:var(--ink);
+  }
+  p{margin:0 0 16px;}
+  a{color:var(--detect-deep);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;}
+  strong{font-weight:600;}
+  .lead-tag{
+    font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);
+    letter-spacing:1.5px;text-transform:uppercase;margin:0 0 22px;
+  }
+  ul,ol{margin:0 0 16px;padding-left:22px;}
+  li{margin:0 0 8px;}
+  code.inl{
+    font-family:"IBM Plex Mono",monospace;font-size:.88em;
+    background:#EAE8DF;padding:1px 6px;border-radius:3px;color:#20242B;
+  }
+
+  /* ---------- code blocks ---------- */
+  .code{
+    background:var(--code-bg);border-radius:8px;margin:18px 0 8px;overflow:hidden;
+    border:1px solid #262A31;
+  }
+  .code-bar{
+    display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--code-panel);
+    border-bottom:1px solid #2A2E36;
+  }
+  .dot{width:11px;height:11px;border-radius:50%;}
+  .dot.r{background:#E5533C;}.dot.y{background:#EBA100;}.dot.g{background:#00B39A;}
+  .code-label{
+    margin-left:6px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;
+    color:#8A94A0;letter-spacing:.4px;
+  }
+  .copy{
+    margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11px;
+    color:#8A94A0;background:transparent;border:1px solid #3A3F48;border-radius:5px;
+    padding:3px 9px;cursor:pointer;transition:.15s;
+  }
+  .copy:hover{color:var(--code-key);border-color:var(--code-key);}
+  pre{margin:0;padding:16px 18px;overflow-x:auto;}
+  pre code{
+    font-family:"IBM Plex Mono",monospace;font-size:13.5px;line-height:1.72;
+    color:var(--code-text);white-space:pre;
+  }
+  .cm{color:var(--code-comment);font-style:italic;}
+  .kw{color:var(--code-key);}
+  .st{color:var(--code-str);}
+  .nm{color:var(--code-num);}
+  .fn{color:var(--code-fn);}
+  .out{
+    background:#0E1013;border-left:3px solid #333;margin:0;padding:13px 18px;
+    font-family:"IBM Plex Mono",monospace;font-size:12.8px;line-height:1.7;color:#B9C0C8;
+    border-radius:0 0 8px 8px;overflow-x:auto;
+  }
+  .out .hl{color:var(--code-key);}
+
+  /* ---------- callouts ---------- */
+  .call{border-radius:8px;padding:15px 18px;margin:20px 0;font-size:15.5px;line-height:1.62;}
+  .call p{margin:0 0 8px;}.call p:last-child{margin:0;}
+  .call .ct{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:12px;letter-spacing:1px;
+    text-transform:uppercase;display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+  .why{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--detect);}
+  .why .ct{color:var(--detect-deep);}
+  .watch{background:var(--caution-bg);border:1px solid #EBD9A6;border-left:3px solid var(--caution);}
+  .watch .ct{color:#946200;}
+  .oops{background:var(--error-bg);border:1px solid #F0CFC5;border-left:3px solid var(--error);}
+  .oops .ct{color:#A83318;}
+
+  /* ---------- figures ---------- */
+  figure{margin:24px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;}
+  figcaption{font-size:14px;color:var(--muted);margin-top:14px;text-align:center;font-family:"IBM Plex Sans";}
+  figcaption b{color:var(--ink);font-weight:600;}
+  svg{display:block;max-width:100%;height:auto;margin:0 auto;}
+  .fig-t{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:1.5px;
+    text-transform:uppercase;color:var(--muted-2);text-align:center;margin-bottom:16px;}
+
+  /* flow (HTML/CSS responsive) */
+  .flow{display:flex;flex-direction:column;gap:0;}
+  .flow-step{display:flex;gap:16px;align-items:flex-start;}
+  .flow-mid{display:flex;flex-direction:column;align-items:center;flex-shrink:0;}
+  .flow-num{width:38px;height:38px;border-radius:9px;background:var(--ink);color:var(--card);
+    display:flex;align-items:center;justify-content:center;font-family:"Space Grotesk";
+    font-weight:700;font-size:16px;flex-shrink:0;}
+  .flow-num.dt{background:var(--detect);color:#04120F;}
+  .flow-line{width:2px;flex:1;min-height:26px;background:var(--line);}
+  .flow-body{padding-bottom:22px;padding-top:5px;}
+  .flow-body h5{margin:0 0 3px;font-family:"Space Grotesk";font-weight:600;font-size:16.5px;}
+  .flow-body p{margin:0;font-size:14.5px;color:var(--muted);}
+  .flow-tag{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--detect-deep);
+    background:var(--card);border:1px solid var(--line);padding:1px 7px;border-radius:4px;margin-left:6px;}
+
+  /* layer blocks (transfer learning) */
+  .layers{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch;margin:6px 0;}
+  .layer{flex:1;min-width:78px;border-radius:7px;padding:12px 8px;text-align:center;
+    font-size:12.5px;line-height:1.35;border:1px solid var(--line);}
+  .layer .lt{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.5px;
+    text-transform:uppercase;display:block;margin-bottom:4px;opacity:.7;}
+  .frozen{background:#EDEFF1;color:#5A6068;}
+  .tuned{background:var(--detect);color:#04120F;border-color:var(--detect);}
+  .tuned .lt{opacity:.85;}
+
+  /* frame strip */
+  .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;}
+  .fr{flex-shrink:0;width:130px;}
+  .fr-img{height:80px;border-radius:6px;border:1px solid var(--line);position:relative;overflow:hidden;
+    background:linear-gradient(160deg,#3a3f47,#565d67 60%,#6b727c);}
+  .fr-box{position:absolute;border:2px solid var(--detect);border-radius:2px;}
+  .fr-lab{position:absolute;font-family:"IBM Plex Mono",monospace;font-size:8.5px;
+    background:var(--detect);color:#04120F;padding:0 3px;top:0;}
+  .fr-cap{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--muted);
+    text-align:center;margin-top:5px;}
+
+  /* mini table */
+  table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14.5px;}
+  th{background:var(--ink);color:var(--card);text-align:left;padding:9px 12px;
+    font-family:"IBM Plex Sans";font-weight:600;font-size:13px;}
+  td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tr:nth-child(even) td{background:var(--card);}
+  td code{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--detect-deep);}
+
+  /* TOC */
+  .toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 26px;margin:8px 0;}
+  .toc h4{margin:0 0 14px;font-family:"IBM Plex Mono";font-size:12px;letter-spacing:1.5px;
+    text-transform:uppercase;color:var(--muted);}
+  .toc ol{list-style:none;padding:0;margin:0;counter-reset:toc;}
+  .toc li{margin:0;border-bottom:1px dashed var(--line);}
+  .toc li:last-child{border-bottom:0;}
+  .toc a{display:flex;gap:14px;align-items:baseline;padding:9px 0;text-decoration:none;color:var(--ink);}
+  .toc a:hover{color:var(--detect-deep);}
+  .toc a:hover .tnum{background:var(--detect);color:#04120F;border-color:var(--detect);}
+  .tnum{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;color:var(--muted);
+    border:1px solid var(--line);border-radius:5px;padding:1px 8px;flex-shrink:0;transition:.15s;}
+  .tnm{font-family:"Space Grotesk";font-weight:600;font-size:16px;}
+  .tds{color:var(--muted);font-size:13.5px;margin-left:auto;text-align:right;}
+
+  /* glossary */
+  .gloss{display:grid;gap:10px;}
+  .gitem{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:13px 16px;}
+  .gterm{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:14px;color:var(--detect-deep);margin-bottom:3px;}
+  .gdef{font-size:14.5px;color:#33373D;line-height:1.55;}
+
+  footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;}
+  .hr-note{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted-2);letter-spacing:.5px;}
+
+  @media (max-width:600px){
+    body{font-size:16px;}
+    .wrap{padding:0 16px;}
+    .hero-frame{padding:26px 20px;}
+    .hero{padding:44px 0 30px;}
+    .tds{display:none;}
+    figure{padding:16px;}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="detect-box hero-frame">
+      <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+      <span class="detect-tag">pothole 0.98</span>
+      <p class="kicker">Learn-by-doing · Computer Vision</p>
+      <h1>Building a Pothole Detector,<br><span class="em">one concept at a time</span></h1>
+      <p class="lede">You'll build a system that watches a road video, draws a box around every pothole, and counts them. Along the way you'll learn how neural networks, PyTorch, YOLO, training, and video processing actually work — no black boxes.</p>
+      <div class="hero-meta">
+        <span class="chip"><b>Tools:</b> Google Colab (free GPU)</span>
+        <span class="chip"><b>Model:</b> YOLOv8</span>
+        <span class="chip"><b>Language:</b> Python + PyTorch</span>
+        <span class="chip"><b>Time:</b> a few evenings</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ TOC ============ -->
+<section id="top" style="border-top:0;padding-top:16px;">
+  <div class="toc">
+    <h4>What we'll walk through</h4>
+    <ol>
+      <li><a href="#s0"><span class="tnum">00</span><span class="tnm">The mental model</span><span class="tds">what's really happening</span></a></li>
+      <li><a href="#s1"><span class="tnum">01</span><span class="tnm">PyTorch in five minutes</span><span class="tds">tensors, models, the GPU</span></a></li>
+      <li><a href="#s2"><span class="tnum">02</span><span class="tnm">What is YOLO?</span><span class="tds">how one glance finds objects</span></a></li>
+      <li><a href="#s3"><span class="tnum">03</span><span class="tnm">Setting up Colab</span><span class="tds">install + check the GPU</span></a></li>
+      <li><a href="#s4"><span class="tnum">04</span><span class="tnm">Understanding your data</span><span class="tds">images &amp; labels as numbers</span></a></li>
+      <li><a href="#s5"><span class="tnum">05</span><span class="tnm">Training the model</span><span class="tds">the learning loop, explained</span></a></li>
+      <li><a href="#s6"><span class="tnum">06</span><span class="tnm">Reading your metrics</span><span class="tds">IoU, precision, recall, mAP</span></a></li>
+      <li><a href="#s7"><span class="tnum">07</span><span class="tnm">Running on a video</span><span class="tds">frame-by-frame detection</span></a></li>
+      <li><a href="#s8"><span class="tnum">08</span><span class="tnm">Counting uniquely</span><span class="tds">tracking with ByteTrack</span></a></li>
+      <li><a href="#s9"><span class="tnum">09</span><span class="tnm">Experiment &amp; recap</span><span class="tds">knobs to turn, what you learned</span></a></li>
+      <li><a href="#gloss"><span class="tnum">＋</span><span class="tnm">Glossary</span><span class="tds">every term in one place</span></a></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ 00 MENTAL MODEL ============ -->
+<section id="s0">
+  <span class="chapno">CH 00</span>
+  <h2>The mental model</h2>
+  <p class="lead-tag">Read this once — everything else hangs off it</p>
+  <div class="prose">
+    <p>Before a single line of code, hold this picture in your head. "Detecting potholes in a video" sounds complicated, but it's really one small idea repeated very fast:</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">The whole project in five moves</div>
+    <div class="flow">
+      <div class="flow-step">
+        <div class="flow-mid"><div class="flow-num">1</div><div class="flow-line"></div></div>
+        <div class="flow-body"><h5>Start with a road video</h5><p>Just an ordinary video file — say, dashcam footage of a street.</p></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-mid"><div class="flow-num">2</div><div class="flow-line"></div></div>
+        <div class="flow-body"><h5>Split it into frames <span class="flow-tag">a frame = one image</span></h5><p>A video is just a stack of still images shown fast. 30 fps = 30 images per second.</p></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-mid"><div class="flow-num dt">3</div><div class="flow-line"></div></div>
+        <div class="flow-body"><h5>Show each frame to the model</h5><p>The model looks at one image and answers: "there's a pothole here, at this box, and I'm 83% sure." This is the only "AI" step.</p></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-mid"><div class="flow-num">4</div><div class="flow-line"></div></div>
+        <div class="flow-body"><h5>Draw the boxes on the frame</h5><p>Take those coordinates and paint a rectangle + label onto the image.</p></div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-mid"><div class="flow-num">5</div></div>
+        <div class="flow-body" style="padding-bottom:0;"><h5>Stitch the frames back into a video</h5><p>Put the annotated frames in order, hit play — now every pothole has a box around it.</p></div>
+      </div>
+    </div>
+    <figcaption>Steps 1, 2, 4, 5 are ordinary file handling. Only <b>step 3</b> is machine learning. Most of your code just feeds images into step 3 and arranges what comes out.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>That's the entire project. When you feel lost later, come back here: <strong>you are always just moving images into the model and arranging the boxes that come out.</strong></p>
+    <p>Two jobs are hiding inside step 3, and we'll tackle them in order:</p>
+    <ul>
+      <li><strong>Training</strong> — teaching the model what a pothole looks like (done once, covered in Ch 05).</li>
+      <li><strong>Inference</strong> — using the trained model to find potholes in new images (Ch 07).</li>
+    </ul>
+    <p>Let's start with the ground everything stands on: PyTorch.</p>
+  </div>
+</section>
+
+<!-- ============ 01 PYTORCH ============ -->
+<section id="s1">
+  <span class="chapno">CH 01</span>
+  <h2>PyTorch in five minutes</h2>
+  <p class="lead-tag">The engine under everything — you need just four ideas</p>
+  <div class="prose">
+    <p>YOLO runs <em>on top of</em> PyTorch. You won't write much PyTorch directly, but every error message and every line mentions it, so let's demystify it. PyTorch is a Python library for building and running neural networks. You only need four concepts to follow this whole project.</p>
+
+    <h3>Idea 1 — A tensor is just an array of numbers</h3>
+    <p>A <strong>tensor</strong> is PyTorch's version of a list of numbers, like a spreadsheet that can have many dimensions. A single number, a row, a grid, a stack of grids — all tensors. That's genuinely it.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">The same idea at different shapes</div>
+    <svg viewBox="0 0 680 200" font-family="IBM Plex Mono, monospace">
+      <!-- scalar -->
+      <rect x="20" y="70" width="46" height="46" rx="5" fill="#00B39A"/>
+      <text x="43" y="99" text-anchor="middle" font-size="15" fill="#04120F" font-weight="600">7</text>
+      <text x="43" y="140" text-anchor="middle" font-size="12" fill="#6C7078">scalar</text>
+      <text x="43" y="156" text-anchor="middle" font-size="10.5" fill="#9A9C9F">0-D</text>
+      <!-- vector -->
+      <g>
+        <rect x="120" y="70" width="34" height="46" rx="4" fill="#0FB8A6"/>
+        <rect x="156" y="70" width="34" height="46" rx="4" fill="#0FB8A6"/>
+        <rect x="192" y="70" width="34" height="46" rx="4" fill="#0FB8A6"/>
+      </g>
+      <text x="173" y="99" text-anchor="middle" font-size="12" fill="#04120F">· · ·</text>
+      <text x="173" y="140" text-anchor="middle" font-size="12" fill="#6C7078">vector</text>
+      <text x="173" y="156" text-anchor="middle" font-size="10.5" fill="#9A9C9F">1-D · a row</text>
+      <!-- matrix -->
+      <g fill="#17C2AE">
+        <rect x="280" y="56" width="30" height="30" rx="3"/><rect x="312" y="56" width="30" height="30" rx="3"/><rect x="344" y="56" width="30" height="30" rx="3"/>
+        <rect x="280" y="88" width="30" height="30" rx="3"/><rect x="312" y="88" width="30" height="30" rx="3"/><rect x="344" y="88" width="30" height="30" rx="3"/>
+      </g>
+      <text x="327" y="140" text-anchor="middle" font-size="12" fill="#6C7078">matrix</text>
+      <text x="327" y="156" text-anchor="middle" font-size="10.5" fill="#9A9C9F">2-D · a grid</text>
+      <!-- 3D -->
+      <g>
+        <g fill="#1ECCB6" opacity="0.55"><rect x="452" y="44" width="26" height="26" rx="3"/><rect x="480" y="44" width="26" height="26" rx="3"/><rect x="452" y="72" width="26" height="26" rx="3"/><rect x="480" y="72" width="26" height="26" rx="3"/></g>
+        <g fill="#1ECCB6" opacity="0.78"><rect x="462" y="54" width="26" height="26" rx="3"/><rect x="490" y="54" width="26" height="26" rx="3"/><rect x="462" y="82" width="26" height="26" rx="3"/><rect x="490" y="82" width="26" height="26" rx="3"/></g>
+        <g fill="#22D6BF"><rect x="472" y="64" width="26" height="26" rx="3"/><rect x="500" y="64" width="26" height="26" rx="3"/><rect x="472" y="92" width="26" height="26" rx="3"/><rect x="500" y="92" width="26" height="26" rx="3"/></g>
+      </g>
+      <text x="486" y="140" text-anchor="middle" font-size="12" fill="#6C7078">3-D tensor</text>
+      <text x="486" y="156" text-anchor="middle" font-size="10.5" fill="#9A9C9F">e.g. an image</text>
+      <!-- arrow to image note -->
+      <text x="600" y="86" text-anchor="middle" font-size="11" fill="#6C7078">an image is</text>
+      <text x="600" y="101" text-anchor="middle" font-size="11" fill="#6C7078">just a 3-D</text>
+      <text x="600" y="116" text-anchor="middle" font-size="11" fill="#00B39A" font-weight="600">tensor!</text>
+    </svg>
+    <figcaption>Every number in this project — pixels, box coordinates, confidence scores, the model's internal weights — lives inside a tensor.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Tensors are like NumPy arrays with two superpowers: they can live on a <strong>GPU</strong> (for speed), and they can remember how they were computed (for learning — more on that in Ch 05).</p>
+
+    <h3>Idea 2 — A model is a giant pile of adjustable numbers</h3>
+    <p>A neural network "model" is millions of numbers called <strong>weights</strong>, arranged in layers, plus a rule for combining them. You feed numbers in one end (an image), they get multiplied and added through the layers, and numbers come out the other end (box predictions).</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">A model is a function: numbers in → numbers out</div>
+    <svg viewBox="0 0 680 220" font-family="IBM Plex Sans, sans-serif">
+      <!-- input -->
+      <rect x="24" y="74" width="88" height="72" rx="7" fill="#3a3f47"/>
+      <text x="68" y="106" text-anchor="middle" font-size="12" fill="#E7E5DF">road image</text>
+      <text x="68" y="124" text-anchor="middle" font-size="10.5" fill="#9aa2ab" font-family="IBM Plex Mono">640×640×3</text>
+      <!-- arrow -->
+      <line x1="118" y1="110" x2="152" y2="110" stroke="#6C7078" stroke-width="2"/>
+      <polygon points="152,110 144,106 144,114" fill="#6C7078"/>
+      <!-- model box -->
+      <rect x="158" y="50" width="360" height="120" rx="9" fill="#FCFBF8" stroke="#00B39A" stroke-width="2"/>
+      <text x="338" y="44" text-anchor="middle" font-size="11.5" fill="#067567" font-family="IBM Plex Mono" font-weight="600">THE MODEL  (layers of weights)</text>
+      <!-- layers inside -->
+      <g>
+        <rect x="180" y="72" width="26" height="76" rx="4" fill="#D7F2ED"/>
+        <rect x="216" y="72" width="26" height="76" rx="4" fill="#B4E8DF"/>
+        <rect x="252" y="72" width="26" height="76" rx="4" fill="#8FDDD0"/>
+        <rect x="288" y="72" width="26" height="76" rx="4" fill="#6BD1C1"/>
+        <rect x="324" y="72" width="26" height="76" rx="4" fill="#47C6B2"/>
+        <rect x="360" y="72" width="26" height="76" rx="4" fill="#2BBBA4"/>
+        <rect x="396" y="72" width="26" height="76" rx="4" fill="#17B39A"/>
+        <rect x="432" y="72" width="26" height="76" rx="4" fill="#0BA890"/>
+        <rect x="468" y="72" width="30" height="76" rx="4" fill="#039683"/>
+      </g>
+      <text x="338" y="163" text-anchor="middle" font-size="10" fill="#6C7078">each bar = a layer · ~3 million numbers total</text>
+      <!-- arrow out -->
+      <line x1="524" y1="110" x2="558" y2="110" stroke="#6C7078" stroke-width="2"/>
+      <polygon points="558,110 550,106 550,114" fill="#6C7078"/>
+      <!-- output -->
+      <rect x="564" y="74" width="94" height="72" rx="7" fill="#00B39A"/>
+      <text x="611" y="102" text-anchor="middle" font-size="11.5" fill="#04120F" font-weight="600">box + conf</text>
+      <text x="611" y="120" text-anchor="middle" font-size="9.5" fill="#04120F" font-family="IBM Plex Mono">x,y,w,h,0.83</text>
+    </svg>
+    <figcaption>"Training" means nudging those millions of internal numbers until the output boxes match reality. "Inference" means running the function with the numbers frozen.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>Idea 3 — GPU vs CPU: why we use Colab</h3>
+    <p>Pushing an image through millions of weights is millions of multiplications. A <strong>CPU</strong> does these mostly one after another. A <strong>GPU</strong> does thousands at once — it was built for exactly this kind of parallel math. On a GPU, training that takes hours on a CPU finishes in minutes.</p>
+    <p>You don't own a GPU — that's completely fine. Google Colab lends you one for free in the cloud. That's the whole reason we work in Colab instead of on your PC.</p>
+
+    <h3>Idea 4 — A <code class="inl">.pt</code> file is a saved model</h3>
+    <p>When training finishes, PyTorch saves all those tuned weights into a single file ending in <code class="inl">.pt</code> (PyTorch). That file <em>is</em> your trained model. Load it later and you skip straight to finding potholes — no retraining. You'll see two: <code class="inl">yolov8n.pt</code> (the starting point someone else trained) and <code class="inl">best.pt</code> (yours, after training).</p>
+  </div>
+
+  <div class="call why">
+    <div class="ct">◆ Hold onto this</div>
+    <p><strong>Tensor</strong> = numbers in a box. <strong>Model</strong> = millions of adjustable numbers that turn input numbers into output numbers. <strong>GPU</strong> = does the math fast. <strong>.pt file</strong> = the model, saved. That's all the PyTorch you need to start.</p>
+  </div>
+</section>
+
+<!-- ============ 02 YOLO ============ -->
+<section id="s2">
+  <span class="chapno">CH 02</span>
+  <h2>What is YOLO, and why is it fast?</h2>
+  <p class="lead-tag">The specific model we'll use to find potholes</p>
+  <div class="prose">
+    <p>YOLO stands for <strong>You Only Look Once</strong>. The name is the whole insight. Let's see the slow way first, so the fast way makes sense.</p>
+
+    <h3>The slow idea: sliding a window</h3>
+    <p>An obvious way to find potholes: take a small window, slide it across every position in the image, and at each spot ask "pothole or not?" For one image that's hundreds of checks — and you'd repeat it at different window sizes for big and small potholes. Far too slow for video.</p>
+
+    <h3>The YOLO idea: split into a grid, look once</h3>
+    <p>Instead, YOLO divides the image into a grid. <strong>Every cell, all at once, in a single pass</strong>, answers three questions: is the center of an object in me? If so, what box wraps it? And how confident am I? Because it all happens in one forward pass through the network, it's fast enough to run on video.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">One glance, every cell reports at once</div>
+    <svg viewBox="0 0 620 300" font-family="IBM Plex Sans, sans-serif">
+      <!-- image area -->
+      <rect x="30" y="20" width="260" height="260" rx="6" fill="#4a5058"/>
+      <!-- fake road -->
+      <polygon points="90,280 200,280 165,90 125,90" fill="#5c636c"/>
+      <!-- grid -->
+      <g stroke="#ffffff" stroke-opacity="0.28" stroke-width="1">
+        <line x1="82" y1="20" x2="82" y2="280"/><line x1="134" y1="20" x2="134" y2="280"/>
+        <line x1="186" y1="20" x2="186" y2="280"/><line x1="238" y1="20" x2="238" y2="280"/>
+        <line x1="30" y1="72" x2="290" y2="72"/><line x1="30" y1="124" x2="290" y2="124"/>
+        <line x1="30" y1="176" x2="290" y2="176"/><line x1="30" y1="228" x2="290" y2="228"/>
+      </g>
+      <!-- pothole -->
+      <ellipse cx="150" cy="200" rx="30" ry="17" fill="#20242B"/>
+      <!-- highlighted cell (the one containing center) -->
+      <rect x="134" y="176" width="52" height="52" fill="#00B39A" fill-opacity="0.32" stroke="#00B39A" stroke-width="2"/>
+      <circle cx="150" cy="200" r="3.5" fill="#00B39A"/>
+      <!-- detection box -->
+      <rect x="118" y="181" width="64" height="38" fill="none" stroke="#00E6C8" stroke-width="2"/>
+      <!-- arrow to readout -->
+      <line x1="300" y1="150" x2="336" y2="150" stroke="#6C7078" stroke-width="2"/>
+      <polygon points="336,150 328,146 328,154" fill="#6C7078"/>
+      <!-- readout card -->
+      <rect x="342" y="96" width="252" height="108" rx="8" fill="#FCFBF8" stroke="#E0DDD3"/>
+      <text x="358" y="120" font-size="12" fill="#6C7078" font-family="IBM Plex Mono">this cell reports:</text>
+      <text x="358" y="144" font-size="13" fill="#20242B" font-family="IBM Plex Mono">center here?  <tspan fill="#00B39A" font-weight="600">yes</tspan></text>
+      <text x="358" y="164" font-size="13" fill="#20242B" font-family="IBM Plex Mono">box = x,y,w,h</text>
+      <text x="358" y="184" font-size="13" fill="#20242B" font-family="IBM Plex Mono">confidence = <tspan fill="#EBA100" font-weight="600">0.83</tspan></text>
+      <!-- other cells note -->
+      <text x="468" y="238" text-anchor="middle" font-size="11.5" fill="#6C7078">every other cell answers "no center here"</text>
+      <text x="468" y="255" text-anchor="middle" font-size="11.5" fill="#6C7078">— all in the same single pass</text>
+    </svg>
+    <figcaption>The grid cell holding the pothole's <b>center</b> is responsible for predicting its box. All cells answer simultaneously, which is what "look once" means.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Sometimes several neighbouring cells fire for the same pothole, giving overlapping boxes. YOLO cleans this up automatically with a step called <strong>NMS</strong> (Non-Maximum Suppression): among heavily overlapping boxes it keeps the most confident one and drops the rest. You don't code this — it's built in — but now you know the word when you see it.</p>
+
+    <h3>You won't train YOLO from zero — you'll adapt it</h3>
+    <p>Here's the move that makes this a weekend project instead of a months-long one. The <code class="inl">yolov8n.pt</code> file was already trained by Ultralytics on a huge dataset (COCO — 80 everyday objects like cars, people, chairs). In learning that, its early layers became excellent at seeing universal things: edges, textures, curves, shadows. Those skills transfer to potholes for free.</p>
+    <p>So you keep all that hard-won general vision and only retrain the model to map those features onto one new concept: "pothole." This is <strong>transfer learning</strong>, and it's why 600-ish images is enough.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">Transfer learning — reuse the vision, relearn the goal</div>
+    <div class="layers">
+      <div class="layer frozen"><span class="lt">keep</span>edges &amp; blobs</div>
+      <div class="layer frozen"><span class="lt">keep</span>textures</div>
+      <div class="layer frozen"><span class="lt">keep</span>shapes</div>
+      <div class="layer frozen"><span class="lt">keep</span>object parts</div>
+      <div class="layer tuned"><span class="lt">retrain</span>"is it a pothole?"</div>
+    </div>
+    <figcaption>Grey layers already know how to <b>see</b> (learned on millions of images). Only the green end is retuned on your pothole photos. Starting from these weights trains <b>3–5× faster</b> and needs far less data than starting from random numbers.</figcaption>
+  </figure>
+
+  <div class="call watch">
+    <div class="ct">▲ Which size to grab</div>
+    <p>YOLOv8 comes in sizes: <code class="inl">n</code>ano, <code class="inl">s</code>mall, <code class="inl">m</code>edium, and up. Bigger = more accurate but slower and hungrier for memory. Start with <strong>nano</strong> (<code class="inl">yolov8n.pt</code>) — it trains fastest and is plenty for learning. You can swap one letter later to compare.</p>
+  </div>
+</section>
+
+<!-- ============ 03 SETUP ============ -->
+<section id="s3">
+  <span class="chapno">CH 03</span>
+  <h2>Setting up Colab</h2>
+  <p class="lead-tag">Two cells, and you have a GPU-powered lab</p>
+  <div class="prose">
+    <p>Go to <a href="https://colab.research.google.com" target="_blank">colab.research.google.com</a> → <strong>New notebook</strong>. Then turn on the free GPU: menu <strong>Runtime → Change runtime type → T4 GPU → Save</strong>. A Colab notebook is just a web page where you type Python into "cells" and press ▶ to run each one.</p>
+
+    <h3>Cell 1 — install the libraries</h3>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 1 · install</span><button class="copy" data-code="!pip install ultralytics roboflow supervision -q">copy</button></div>
+    <pre><code><span class="cm"># The '!' means: run this as a terminal command, not Python.</span>
+<span class="cm"># 'pip install' downloads packages from the internet.</span>
+!pip install ultralytics roboflow supervision -q</code></pre>
+  </div>
+
+  <div class="prose">
+    <p>What each package is for:</p>
+    <ul>
+      <li><code class="inl">ultralytics</code> — contains YOLOv8. Handles all the neural-network machinery so you write three lines instead of three thousand.</li>
+      <li><code class="inl">roboflow</code> — lets you download the pothole dataset with a couple of lines.</li>
+      <li><code class="inl">supervision</code> — a toolbox for drawing boxes and handling detections neatly.</li>
+      <li><code class="inl">-q</code> — "quiet"; hides the wall of install text.</li>
+    </ul>
+
+    <h3>Cell 2 — confirm the GPU is really there</h3>
+    <p>Always check this. If it says <code class="inl">False</code>, your runtime isn't set to GPU and training will crawl.</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 2 · check gpu</span><button class="copy" data-code='import torch
+print("PyTorch version:", torch.__version__)
+print("GPU available:", torch.cuda.is_available())
+print("GPU name:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "No GPU")'>copy</button></div>
+    <pre><code><span class="kw">import</span> torch  <span class="cm"># PyTorch — the engine from Ch 01</span>
+
+<span class="fn">print</span>(<span class="st">"PyTorch version:"</span>, torch.__version__)
+<span class="cm"># cuda = NVIDIA's system for running math on the GPU.</span>
+<span class="cm"># This asks: is a GPU connected and usable?</span>
+<span class="fn">print</span>(<span class="st">"GPU available:"</span>, torch.cuda.<span class="fn">is_available</span>())
+<span class="fn">print</span>(<span class="st">"GPU name:"</span>, torch.cuda.<span class="fn">get_device_name</span>(<span class="nm">0</span>) <span class="kw">if</span> torch.cuda.<span class="fn">is_available</span>() <span class="kw">else</span> <span class="st">"No GPU"</span>)</code></pre>
+  </div>
+  <div class="out">PyTorch version: 2.x.x+cu121
+GPU available: <span class="hl">True</span>
+GPU name: <span class="hl">Tesla T4</span></div>
+
+  <div class="call why">
+    <div class="ct">◆ What you just proved</div>
+    <p>You imported PyTorch and confirmed a Tesla T4 GPU is on the other end of your notebook. Everything from here — training, video inference — will use it automatically. No PC hardware required.</p>
+  </div>
+</section>
+
+<!-- ============ 04 DATA ============ -->
+<section id="s4">
+  <span class="chapno">CH 04</span>
+  <h2>Understanding your data</h2>
+  <p class="lead-tag">A model is only as good as what it learns from — so let's really look</p>
+  <div class="prose">
+    <p>We'll use one small, clean, ready-made dataset: the <strong>Roboflow public pothole dataset</strong> (665 images, already split). No data collection needed. Before training on it, you should understand two things deeply: what an image <em>is</em> to a computer, and how a "label" is stored. These two ideas unlock everything.</p>
+
+    <h3>An image is a grid of numbers</h3>
+    <p>To you, an image is a picture. To the computer, it's a 3-D tensor (remember Ch 01): height × width × 3. Each pixel is three numbers from 0–255 — how much Red, Green, Blue it has. That's the whole thing. A "dark pothole pixel" is literally three small numbers.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">Zoom far enough and a photo is just numbers</div>
+    <svg viewBox="0 0 640 260" font-family="IBM Plex Sans, sans-serif">
+      <!-- photo -->
+      <rect x="24" y="40" width="150" height="150" rx="6" fill="#4a5058"/>
+      <ellipse cx="99" cy="130" rx="34" ry="19" fill="#20242B"/>
+      <rect x="78" y="70" width="26" height="26" fill="none" stroke="#EBA100" stroke-width="2"/>
+      <text x="99" y="210" text-anchor="middle" font-size="11.5" fill="#6C7078">the photo</text>
+      <!-- zoom lines -->
+      <line x1="104" y1="70" x2="250" y2="46" stroke="#EBA100" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <line x1="104" y1="96" x2="250" y2="214" stroke="#EBA100" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <!-- pixel grid -->
+      <g font-family="IBM Plex Mono" font-size="9.5" text-anchor="middle">
+        <!-- row build: a 4x4 patch of grey pixels with numbers -->
+        <rect x="250" y="46" width="42" height="42" fill="#6a7079"/><text x="271" y="70" fill="#fff">112</text>
+        <rect x="292" y="46" width="42" height="42" fill="#5b626b"/><text x="313" y="70" fill="#fff">98</text>
+        <rect x="334" y="46" width="42" height="42" fill="#41474f"/><text x="355" y="70" fill="#fff">63</text>
+        <rect x="376" y="46" width="42" height="42" fill="#4d545d"/><text x="397" y="70" fill="#fff">74</text>
+
+        <rect x="250" y="88" width="42" height="42" fill="#565d66"/><text x="271" y="112" fill="#fff">90</text>
+        <rect x="292" y="88" width="42" height="42" fill="#2b2f36"/><text x="313" y="112" fill="#fff">38</text>
+        <rect x="334" y="88" width="42" height="42" fill="#1e2229"/><text x="355" y="112" fill="#fff">24</text>
+        <rect x="376" y="88" width="42" height="42" fill="#33383f"/><text x="397" y="112" fill="#fff">46</text>
+
+        <rect x="250" y="130" width="42" height="42" fill="#3f454d"/><text x="271" y="154" fill="#fff">61</text>
+        <rect x="292" y="130" width="42" height="42" fill="#191c22"/><text x="313" y="154" fill="#fff">19</text>
+        <rect x="334" y="130" width="42" height="42" fill="#15181d"/><text x="355" y="154" fill="#fff">15</text>
+        <rect x="376" y="130" width="42" height="42" fill="#282c33"/><text x="397" y="154" fill="#fff">33</text>
+
+        <rect x="250" y="172" width="42" height="42" fill="#4a515a"/><text x="271" y="196" fill="#fff">71</text>
+        <rect x="292" y="172" width="42" height="42" fill="#3a404846"/><text x="313" y="196" fill="#fff">55</text>
+        <rect x="334" y="172" width="42" height="42" fill="#2f343b"/><text x="355" y="196" fill="#fff">42</text>
+        <rect x="376" y="172" width="42" height="42" fill="#565d66"/><text x="397" y="196" fill="#fff">88</text>
+      </g>
+      <text x="313" y="232" text-anchor="middle" font-size="11" fill="#6C7078">one channel of pixel values (0–255) · darker pothole = smaller numbers</text>
+      <!-- shape note -->
+      <rect x="450" y="92" width="168" height="76" rx="8" fill="#FCFBF8" stroke="#00B39A" stroke-width="1.5"/>
+      <text x="534" y="118" text-anchor="middle" font-size="12" fill="#067567" font-family="IBM Plex Mono" font-weight="600">shape = (H, W, 3)</text>
+      <text x="534" y="140" text-anchor="middle" font-size="11" fill="#6C7078">3 = Red, Green, Blue</text>
+      <text x="534" y="156" text-anchor="middle" font-size="11" fill="#6C7078">stacked channels</text>
+    </svg>
+    <figcaption>When you write <code class="inl">frame.shape</code> and see <code class="inl">(640, 640, 3)</code>, this is what it means: 640 rows, 640 columns, 3 colour numbers each. The model learns which number-patterns look like potholes.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>Download the dataset</h3>
+    <p>Make a free account at <a href="https://roboflow.com" target="_blank">roboflow.com</a> to get an API key (a password that authorises the download), then:</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 3 · get the data</span><button class="copy" data-code='from roboflow import Roboflow
+rf = Roboflow(api_key="YOUR_KEY_HERE")
+project = rf.workspace("brad-dwyer").project("pothole-voxrl")
+dataset = project.version(1).download("yolov8")'>copy</button></div>
+    <pre><code><span class="kw">from</span> roboflow <span class="kw">import</span> Roboflow
+
+<span class="cm"># api_key authorises the download to your free account.</span>
+rf = <span class="fn">Roboflow</span>(api_key=<span class="st">"YOUR_KEY_HERE"</span>)
+
+<span class="cm"># Roboflow organises data as workspace -> project -> version.</span>
+project = rf.<span class="fn">workspace</span>(<span class="st">"brad-dwyer"</span>).<span class="fn">project</span>(<span class="st">"pothole-voxrl"</span>)
+
+<span class="cm"># "yolov8" = give me the labels in YOLO format, unzipped and ready.</span>
+dataset = project.<span class="fn">version</span>(<span class="nm">1</span>).<span class="fn">download</span>(<span class="st">"yolov8"</span>)</code></pre>
+  </div>
+
+  <div class="prose">
+    <p>You now have a folder like this. The pairing is the key idea: <strong>every image has a matching <code class="inl">.txt</code> label file with the same name.</strong></p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">folder layout</span></div>
+    <pre><code>pothole-voxrl-1/
+├── data.yaml          <span class="cm"># tells YOLO where things are + class names</span>
+├── train/
+│   ├── images/        <span class="cm"># the training photos (.jpg)</span>
+│   └── labels/        <span class="cm"># one .txt per photo — the answers</span>
+├── valid/             <span class="cm"># photos held back to test progress</span>
+└── test/              <span class="cm"># photos held back for the final grade</span></code></pre>
+  </div>
+
+  <div class="prose">
+    <h3>Decoding a label file — the most important 30 seconds</h3>
+    <p>Open any label file and you'll see rows of five numbers. This format is how the "right answer" is stored, so it's worth understanding exactly.</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">a label file · road_042.txt</span></div>
+    <pre><code><span class="nm">0</span> <span class="st">0.512</span> <span class="st">0.634</span> <span class="st">0.287</span> <span class="st">0.412</span>
+<span class="nm">0</span> <span class="st">0.234</span> <span class="st">0.445</span> <span class="st">0.156</span> <span class="st">0.231</span>
+<span class="cm">↑    ↑      ↑      ↑      ↑</span>
+<span class="cm">class  cx     cy     w      h      (two potholes in this image)</span></code></pre>
+  </div>
+
+  <figure>
+    <div class="fig-t">What those five numbers mean on the actual image</div>
+    <svg viewBox="0 0 620 300" font-family="IBM Plex Sans, sans-serif">
+      <!-- image frame -->
+      <rect x="60" y="30" width="360" height="240" rx="6" fill="#474d55"/>
+      <text x="240" y="20" text-anchor="middle" font-size="11" fill="#6C7078" font-family="IBM Plex Mono">the image (width W, height H)</text>
+      <!-- pothole -->
+      <ellipse cx="264" cy="182" rx="46" ry="26" fill="#20242B"/>
+      <!-- box -->
+      <rect x="212" y="152" width="103" height="99" fill="none" stroke="#00E6C8" stroke-width="2.5"/>
+      <!-- center dot -->
+      <circle cx="264" cy="182" r="4.5" fill="#EBA100"/>
+      <!-- center guide lines -->
+      <line x1="264" y1="30" x2="264" y2="152" stroke="#EBA100" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
+      <line x1="60" y1="182" x2="212" y2="182" stroke="#EBA100" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
+      <text x="264" y="120" text-anchor="middle" font-size="11" fill="#EBA100" font-family="IBM Plex Mono">cx = 0.51</text>
+      <text x="150" y="176" text-anchor="middle" font-size="11" fill="#EBA100" font-family="IBM Plex Mono">cy = 0.63</text>
+      <!-- width/height braces -->
+      <line x1="212" y1="262" x2="315" y2="262" stroke="#00E6C8" stroke-width="1.5"/>
+      <text x="263" y="278" text-anchor="middle" font-size="11" fill="#00B39A" font-family="IBM Plex Mono">w = 0.29</text>
+      <line x1="325" y1="152" x2="325" y2="251" stroke="#00E6C8" stroke-width="1.5"/>
+      <text x="360" y="205" text-anchor="middle" font-size="11" fill="#00B39A" font-family="IBM Plex Mono">h = 0.41</text>
+      <!-- explanation panel -->
+      <rect x="440" y="70" width="168" height="160" rx="8" fill="#FCFBF8" stroke="#E0DDD3"/>
+      <text x="456" y="94" font-size="12" fill="#20242B" font-family="IBM Plex Mono" font-weight="600">normalized 0→1</text>
+      <text x="456" y="118" font-size="11.5" fill="#33373D">cx,cy = box <tspan font-weight="600">center</tspan></text>
+      <text x="456" y="136" font-size="11.5" fill="#33373D">as a fraction of</text>
+      <text x="456" y="154" font-size="11.5" fill="#33373D">the image size</text>
+      <text x="456" y="180" font-size="11.5" fill="#33373D">w,h = box size,</text>
+      <text x="456" y="198" font-size="11.5" fill="#33373D">also as a fraction</text>
+      <text x="456" y="222" font-size="10.5" fill="#6C7078">0.5 = halfway across</text>
+    </svg>
+    <figcaption>Numbers are stored as <b>fractions of the image</b>, not pixels — so the same label works whether the photo is 640px or 1920px wide. Class <code class="inl">0</code> = "pothole" (this dataset has one class).</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>To turn those fractions into pixel corners (which you'll need for drawing), it's just arithmetic — centre minus half the width gives the left edge:</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">fraction → pixel corners</span></div>
+    <pre><code><span class="cm"># given cx, cy, w, h (fractions) and image width W, height H</span>
+x1 = (cx - w/<span class="nm">2</span>) * W   <span class="cm"># left edge</span>
+y1 = (cy - h/<span class="nm">2</span>) * H   <span class="cm"># top edge</span>
+x2 = (cx + w/<span class="nm">2</span>) * W   <span class="cm"># right edge</span>
+y2 = (cy + h/<span class="nm">2</span>) * H   <span class="cm"># bottom edge</span></code></pre>
+  </div>
+
+  <div class="prose">
+    <h3>See it with your own eyes</h3>
+    <p>This cell draws the stored labels onto a real image. Running it is the moment the abstract numbers become concrete — you see exactly what a human annotator marked, which is exactly what your model must learn to reproduce.</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 4 · visualise a labelled image</span><button class="copy" data-code='import cv2, os
+import matplotlib.pyplot as plt
+
+img_dir = "/content/pothole-voxrl-1/train/images"
+lbl_dir = "/content/pothole-voxrl-1/train/labels"
+
+img_file = os.listdir(img_dir)[0]
+lbl_file = img_file.rsplit(".", 1)[0] + ".txt"
+
+img = cv2.imread(f"{img_dir}/{img_file}")
+img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+H, W = img.shape[:2]
+
+with open(f"{lbl_dir}/{lbl_file}") as f:
+    for line in f:
+        cls, cx, cy, bw, bh = map(float, line.split())
+        x1 = int((cx - bw/2) * W); y1 = int((cy - bh/2) * H)
+        x2 = int((cx + bw/2) * W); y2 = int((cy + bh/2) * H)
+        cv2.rectangle(img, (x1, y1), (x2, y2), (0, 200, 150), 3)
+        cv2.putText(img, "pothole", (x1, y1-8),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 150), 2)
+
+plt.figure(figsize=(10, 7)); plt.imshow(img); plt.axis("off"); plt.show()'>copy</button></div>
+    <pre><code><span class="kw">import</span> cv2, os
+<span class="kw">import</span> matplotlib.pyplot <span class="kw">as</span> plt
+
+img_dir = <span class="st">"/content/pothole-voxrl-1/train/images"</span>
+lbl_dir = <span class="st">"/content/pothole-voxrl-1/train/labels"</span>
+
+<span class="cm"># grab the first image and its matching label file</span>
+img_file = os.<span class="fn">listdir</span>(img_dir)[<span class="nm">0</span>]
+lbl_file = img_file.<span class="fn">rsplit</span>(<span class="st">"."</span>, <span class="nm">1</span>)[<span class="nm">0</span>] + <span class="st">".txt"</span>
+
+<span class="cm"># cv2 reads images as arrays, but in B-G-R order; flip to R-G-B for display</span>
+img = cv2.<span class="fn">imread</span>(<span class="st">f"{img_dir}/{img_file}"</span>)
+img = cv2.<span class="fn">cvtColor</span>(img, cv2.COLOR_BGR2RGB)
+H, W = img.shape[:<span class="nm">2</span>]   <span class="cm"># shape is (H, W, 3); take H and W</span>
+
+<span class="kw">with open</span>(<span class="st">f"{lbl_dir}/{lbl_file}"</span>) <span class="kw">as</span> f:
+    <span class="kw">for</span> line <span class="kw">in</span> f:                       <span class="cm"># one line = one pothole</span>
+        cls, cx, cy, bw, bh = <span class="fn">map</span>(<span class="fn">float</span>, line.<span class="fn">split</span>())
+        x1 = <span class="fn">int</span>((cx - bw/<span class="nm">2</span>) * W); y1 = <span class="fn">int</span>((cy - bh/<span class="nm">2</span>) * H)
+        x2 = <span class="fn">int</span>((cx + bw/<span class="nm">2</span>) * W); y2 = <span class="fn">int</span>((cy + bh/<span class="nm">2</span>) * H)
+        cv2.<span class="fn">rectangle</span>(img, (x1, y1), (x2, y2), (<span class="nm">0</span>, <span class="nm">200</span>, <span class="nm">150</span>), <span class="nm">3</span>)
+        cv2.<span class="fn">putText</span>(img, <span class="st">"pothole"</span>, (x1, y1-<span class="nm">8</span>),
+                    cv2.FONT_HERSHEY_SIMPLEX, <span class="nm">0.7</span>, (<span class="nm">0</span>, <span class="nm">200</span>, <span class="nm">150</span>), <span class="nm">2</span>)
+
+plt.<span class="fn">figure</span>(figsize=(<span class="nm">10</span>, <span class="nm">7</span>)); plt.<span class="fn">imshow</span>(img); plt.<span class="fn">axis</span>(<span class="st">"off"</span>); plt.<span class="fn">show</span>()</code></pre>
+  </div>
+
+  <div class="call watch">
+    <div class="ct">▲ The BGR gotcha</div>
+    <p>OpenCV (<code class="inl">cv2</code>) loads images in <strong>B-G-R</strong> order, not R-G-B, for historical reasons. If your displayed image looks blue-tinted, you forgot the <code class="inl">cvtColor(... BGR2RGB)</code> line. This trips up everyone once.</p>
+  </div>
+</section>
+
+<!-- ============ 05 TRAINING ============ -->
+<section id="s5">
+  <span class="chapno">CH 05</span>
+  <h2>Training the model</h2>
+  <p class="lead-tag">Where the model actually learns what a pothole is</p>
+  <div class="prose">
+    <p>This is the conceptual core of the whole project. The code is short — but understanding what happens when you run it is what turns you from someone who copies notebooks into someone who builds them.</p>
+
+    <h3>First, the config file YOLO reads</h3>
+    <p>The <code class="inl">data.yaml</code> that came with the dataset simply points YOLO at your folders and names your classes:</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">data.yaml</span></div>
+    <pre><code>train: ../train/images   <span class="cm"># where training photos live</span>
+val:   ../valid/images   <span class="cm"># where validation photos live</span>
+test:  ../test/images
+
+nc: <span class="nm">1</span>                   <span class="cm"># number of classes</span>
+names: [<span class="st">'pothole'</span>]      <span class="cm"># class 0 is "pothole" — matches the 0 in labels</span></code></pre>
+  </div>
+
+  <div class="prose">
+    <h3>The three lines that train a model</h3>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 5 · train</span><button class="copy" data-code='from ultralytics import YOLO
+
+model = YOLO("yolov8n.pt")          # start from pretrained weights
+
+results = model.train(
+    data="/content/pothole-voxrl-1/data.yaml",
+    epochs=50,
+    imgsz=640,
+    batch=16,
+    name="pothole_v1",
+    patience=10
+)'>copy</button></div>
+    <pre><code><span class="kw">from</span> ultralytics <span class="kw">import</span> YOLO
+
+<span class="cm"># Load the pretrained nano model (downloads once).</span>
+<span class="cm"># This already "knows how to see" — we're adapting it.</span>
+model = <span class="fn">YOLO</span>(<span class="st">"yolov8n.pt"</span>)
+
+results = model.<span class="fn">train</span>(
+    data=<span class="st">"/content/pothole-voxrl-1/data.yaml"</span>,  <span class="cm"># the config above</span>
+    epochs=<span class="nm">50</span>,        <span class="cm"># how many times to see the whole dataset</span>
+    imgsz=<span class="nm">640</span>,       <span class="cm"># resize every image to 640×640 first</span>
+    batch=<span class="nm">16</span>,        <span class="cm"># show 16 images at a time (GPU efficiency)</span>
+    name=<span class="st">"pothole_v1"</span>, <span class="cm"># folder name for the results</span>
+    patience=<span class="nm">10</span>      <span class="cm"># stop early if 10 epochs bring no gain</span>
+)</code></pre>
+  </div>
+
+  <div class="prose">
+    <p>Let's define the two words you'll see constantly:</p>
+    <ul>
+      <li><strong>Epoch</strong> — one full pass through every training image. <code class="inl">epochs=50</code> means the model studies the whole set 50 times, improving a little each pass.</li>
+      <li><strong>Batch</strong> — images are fed in small groups (here, 16 at once) instead of one at a time. It's faster on a GPU and makes learning steadier — like averaging feedback from 16 examples before adjusting.</li>
+    </ul>
+
+    <h3>What actually happens inside each epoch</h3>
+    <p>Here's the loop the library runs for you thousands of times. This cycle <em>is</em> machine learning — once you get it, you understand how essentially every neural network is trained.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">The learning loop — repeated for every batch, every epoch</div>
+    <svg viewBox="0 0 620 340" font-family="IBM Plex Sans, sans-serif">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M1 1 L8 5 L1 9" fill="none" stroke="#6C7078" stroke-width="1.6"/>
+        </marker>
+      </defs>
+      <!-- 4 nodes around a loop -->
+      <!-- 1 predict (top) -->
+      <rect x="222" y="20" width="176" height="60" rx="10" fill="#FCFBF8" stroke="#00B39A" stroke-width="2"/>
+      <text x="310" y="44" text-anchor="middle" font-size="13.5" font-weight="600" fill="#20242B" font-family="Space Grotesk">1 · Predict</text>
+      <text x="310" y="63" text-anchor="middle" font-size="11" fill="#6C7078">run a batch through, guess boxes</text>
+      <!-- 2 measure (right) -->
+      <rect x="430" y="140" width="176" height="60" rx="10" fill="#FCFBF8" stroke="#EBA100" stroke-width="2"/>
+      <text x="518" y="164" text-anchor="middle" font-size="13.5" font-weight="600" fill="#20242B" font-family="Space Grotesk">2 · Measure error</text>
+      <text x="518" y="183" text-anchor="middle" font-size="11" fill="#6C7078">compare to labels → "loss"</text>
+      <!-- 3 blame (bottom) -->
+      <rect x="222" y="260" width="176" height="60" rx="10" fill="#FCFBF8" stroke="#DD5138" stroke-width="2"/>
+      <text x="310" y="284" text-anchor="middle" font-size="13.5" font-weight="600" fill="#20242B" font-family="Space Grotesk">3 · Assign blame</text>
+      <text x="310" y="303" text-anchor="middle" font-size="11" fill="#6C7078">backprop: who caused the error?</text>
+      <!-- 4 adjust (left) -->
+      <rect x="14" y="140" width="176" height="60" rx="10" fill="#FCFBF8" stroke="#067567" stroke-width="2"/>
+      <text x="102" y="164" text-anchor="middle" font-size="13.5" font-weight="600" fill="#20242B" font-family="Space Grotesk">4 · Adjust</text>
+      <text x="102" y="183" text-anchor="middle" font-size="11" fill="#6C7078">nudge every weight a little</text>
+      <!-- arrows curved -->
+      <path d="M398 55 Q 500 70 512 138" fill="none" stroke="#6C7078" stroke-width="1.8" marker-end="url(#ah)"/>
+      <path d="M508 200 Q 460 270 400 285" fill="none" stroke="#6C7078" stroke-width="1.8" marker-end="url(#ah)"/>
+      <path d="M222 285 Q 110 270 100 202" fill="none" stroke="#6C7078" stroke-width="1.8" marker-end="url(#ah)"/>
+      <path d="M108 138 Q 150 70 220 55" fill="none" stroke="#6C7078" stroke-width="1.8" marker-end="url(#ah)"/>
+      <!-- center label -->
+      <text x="310" y="170" text-anchor="middle" font-size="12" fill="#9A9C9F" font-family="IBM Plex Mono">repeat</text>
+      <text x="310" y="188" text-anchor="middle" font-size="12" fill="#9A9C9F" font-family="IBM Plex Mono">thousands</text>
+      <text x="310" y="206" text-anchor="middle" font-size="12" fill="#9A9C9F" font-family="IBM Plex Mono">of times</text>
+    </svg>
+    <figcaption>Each turn of this wheel makes the model slightly less wrong. Do it enough and random weights become a competent pothole detector. The three technical names are <b>loss</b>, <b>backpropagation</b>, and <b>gradient descent</b> — defined next.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h4>Loss — a single number for "how wrong"</h4>
+    <p>After predicting, the model compares its boxes to the true labels and computes <strong>loss</strong>: one number summarising the total error. Big loss = very wrong. The entire goal of training is to make this number small.</p>
+
+    <h4>Backpropagation — tracing the blame</h4>
+    <p>The model works <em>backwards</em> through its layers to figure out how much each individual weight contributed to the error. Weights that pushed the answer the wrong way get flagged. This is just calculus (the chain rule), done automatically — you never do it by hand.</p>
+
+    <h4>Gradient descent — stepping downhill</h4>
+    <p>Now it nudges every weight a tiny bit in the direction that reduces loss. Picture loss as a hilly landscape and the model as a hiker in fog trying to reach the lowest valley. Each step goes slightly downhill. Thousands of small steps and it settles near the bottom — the set of weights that makes the fewest mistakes.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">Gradient descent — walking loss downhill, one small step at a time</div>
+    <svg viewBox="0 0 620 260" font-family="IBM Plex Sans, sans-serif">
+      <!-- axes -->
+      <line x1="60" y1="30" x2="60" y2="210" stroke="#9A9C9F" stroke-width="1.5"/>
+      <line x1="60" y1="210" x2="580" y2="210" stroke="#9A9C9F" stroke-width="1.5"/>
+      <text x="30" y="125" text-anchor="middle" font-size="12" fill="#6C7078" transform="rotate(-90 30 125)">loss (how wrong)</text>
+      <text x="470" y="204" text-anchor="middle" font-size="12" fill="#6C7078">a weight's value  →</text>
+      <!-- curve -->
+      <path d="M80 50 C 200 240, 300 235, 340 200 S 470 60, 560 70" fill="none" stroke="#00B39A" stroke-width="2.5"/>
+      <!-- hiker steps (dots down the left slope into valley) -->
+      <g fill="#DD5138">
+        <circle cx="108" cy="92" r="6"/>
+        <circle cx="150" cy="150" r="6"/>
+        <circle cx="200" cy="200" r="6"/>
+        <circle cx="255" cy="222" r="6" opacity="0.9"/>
+        <circle cx="300" cy="223" r="6.5" opacity="1"/>
+      </g>
+      <!-- step arrows -->
+      <g stroke="#DD5138" stroke-width="1.6">
+        <line x1="114" y1="98" x2="144" y2="144" marker-end="url(#ah)"/>
+        <line x1="156" y1="156" x2="194" y2="194" marker-end="url(#ah)"/>
+        <line x1="206" y1="204" x2="249" y2="217" marker-end="url(#ah)"/>
+      </g>
+      <text x="108" y="80" text-anchor="middle" font-size="10.5" fill="#DD5138" font-family="IBM Plex Mono">start</text>
+      <text x="300" y="252" text-anchor="middle" font-size="10.5" fill="#067567" font-family="IBM Plex Mono">near minimum = trained</text>
+      <!-- learning rate note -->
+      <rect x="400" y="110" width="176" height="70" rx="8" fill="#FCFBF8" stroke="#E0DDD3"/>
+      <text x="488" y="133" text-anchor="middle" font-size="11.5" fill="#20242B" font-family="IBM Plex Mono" font-weight="600">step size = "lr"</text>
+      <text x="488" y="151" text-anchor="middle" font-size="10.5" fill="#6C7078">too big → overshoot</text>
+      <text x="488" y="167" text-anchor="middle" font-size="10.5" fill="#6C7078">too small → crawls</text>
+    </svg>
+    <figcaption>The step size is the <b>learning rate</b>. YOLO sets a sensible one automatically and even shrinks it over time, so you rarely touch it — but now the term won't mystify you.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>Reading the training printout</h3>
+    <p>As it runs, YOLO prints a live table. You can watch learning happen: losses drift down, accuracy (mAP) climbs. Here's how to read it:</p>
+  </div>
+
+  <div class="out">   Epoch    box_loss   cls_loss   dfl_loss     mAP50
+    1/50       2.341      1.234      1.456      0.234
+    2/50       2.102      1.089      1.312      0.287
+   ...          ...        ...        ...        ...
+   50/50       0.812      0.401      0.902      <span class="hl">0.712</span>
+   <span style="color:#7C8A94">      ↑ error going DOWN ────────────────→ accuracy going UP</span></div>
+
+  <table>
+    <tr><th style="width:130px;">Column</th><th>What it tells you</th></tr>
+    <tr><td><code>box_loss</code></td><td>How far the predicted box coordinates are from the true ones. Lower = tighter boxes.</td></tr>
+    <tr><td><code>cls_loss</code></td><td>How wrong the "is this a pothole?" call is. Lower = more confident, correct labels.</td></tr>
+    <tr><td><code>dfl_loss</code></td><td>A refinement loss for precise box edges. Just watch it trend down with the rest.</td></tr>
+    <tr><td><code>mAP50</code></td><td><strong>The headline score.</strong> Accuracy of detections (full definition in Ch 06). Watch this rise.</td></tr>
+  </table>
+
+  <figure>
+    <div class="fig-t">What a healthy training run looks like (illustrative)</div>
+    <svg viewBox="0 0 620 240" font-family="IBM Plex Sans, sans-serif">
+      <!-- axes -->
+      <line x1="55" y1="20" x2="55" y2="200" stroke="#9A9C9F" stroke-width="1.4"/>
+      <line x1="55" y1="200" x2="590" y2="200" stroke="#9A9C9F" stroke-width="1.4"/>
+      <text x="320" y="228" text-anchor="middle" font-size="11.5" fill="#6C7078">epoch  →</text>
+      <!-- loss curve (down) -->
+      <path d="M60 40 C 140 70, 200 150, 300 168 S 480 190, 585 193" fill="none" stroke="#DD5138" stroke-width="2.5"/>
+      <circle cx="585" cy="193" r="4" fill="#DD5138"/>
+      <text x="150" y="55" font-size="11.5" fill="#DD5138" font-family="IBM Plex Mono">loss ↓</text>
+      <!-- mAP curve (up) -->
+      <path d="M60 190 C 160 150, 240 70, 340 55 S 500 42, 585 40" fill="none" stroke="#00B39A" stroke-width="2.5"/>
+      <circle cx="585" cy="40" r="4" fill="#00B39A"/>
+      <text x="430" y="66" font-size="11.5" fill="#067567" font-family="IBM Plex Mono">mAP ↑</text>
+      <!-- plateau note -->
+      <line x1="470" y1="30" x2="470" y2="200" stroke="#9A9C9F" stroke-width="1" stroke-dasharray="4 4"/>
+      <text x="470" y="216" text-anchor="middle" font-size="10" fill="#9A9C9F">curves flatten = model has learned what it can</text>
+    </svg>
+    <figcaption>Two curves crossing toward their goals is exactly what you want. When both flatten out, more epochs won't help much — that's when <code class="inl">patience</code> stops it for you.</figcaption>
+  </figure>
+
+  <div class="call oops">
+    <div class="ct">✕ The classic beginner trap: overfitting</div>
+    <p>If training loss keeps dropping but <strong>validation</strong> mAP stalls or gets worse, the model is <strong>memorising</strong> the training photos instead of learning the general idea of "pothole" — like memorising exam answers instead of understanding the subject. That's why we keep a separate <code class="inl">valid</code> set: it's the honest test. The fix is usually more/varied data or fewer epochs — never judge success by training loss alone.</p>
+  </div>
+
+  <div class="prose">
+    <p>When it finishes (about 15–20 minutes on the T4), your trained model is saved here. This <code class="inl">best.pt</code> is your prize — download it so you never have to retrain:</p>
+  </div>
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">where your model is saved</span></div>
+    <pre><code>runs/detect/pothole_v1/weights/best.pt   <span class="cm"># ← your trained model</span>
+runs/detect/pothole_v1/weights/last.pt   <span class="cm"># weights from the final epoch</span></code></pre>
+  </div>
+</section>
+
+<!-- ============ 06 METRICS ============ -->
+<section id="s6">
+  <span class="chapno">CH 06</span>
+  <h2>Reading your metrics</h2>
+  <p class="lead-tag">mAP, IoU, precision, recall — intimidating names, simple ideas</p>
+  <div class="prose">
+    <p>After training you'll get scores like <code class="inl">mAP50 = 0.71</code>. To know whether that's good, and how to improve it, you need four terms. They build on each other, so we'll go in order.</p>
+
+    <h3>IoU — how well two boxes overlap</h3>
+    <p><strong>IoU</strong> (Intersection over Union) measures how close a predicted box is to the true box. Divide the overlapping area by the total area they cover together. Perfect overlap = 1.0. No overlap = 0. It's the ruler everything else uses.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">IoU = shared area ÷ combined area</div>
+    <svg viewBox="0 0 620 220" font-family="IBM Plex Sans, sans-serif">
+      <!-- two overlapping boxes -->
+      <rect x="90" y="50" width="130" height="110" fill="#EBA100" fill-opacity="0.22" stroke="#EBA100" stroke-width="2.5"/>
+      <text x="120" y="44" font-size="11" fill="#946200" font-family="IBM Plex Mono">truth</text>
+      <rect x="160" y="80" width="130" height="110" fill="#00B39A" fill-opacity="0.22" stroke="#00B39A" stroke-width="2.5"/>
+      <text x="255" y="205" font-size="11" fill="#067567" font-family="IBM Plex Mono">prediction</text>
+      <!-- intersection -->
+      <rect x="160" y="80" width="60" height="80" fill="#DD5138" fill-opacity="0.45" stroke="none"/>
+      <text x="190" y="125" text-anchor="middle" font-size="9.5" fill="#8a2a15" font-family="IBM Plex Mono">overlap</text>
+      <!-- formula -->
+      <text x="360" y="90" font-size="15" fill="#20242B" font-family="IBM Plex Mono">IoU =</text>
+      <line x1="430" y1="82" x2="580" y2="82" stroke="#20242B" stroke-width="1.5"/>
+      <text x="505" y="72" text-anchor="middle" font-size="12.5" fill="#8a2a15" font-family="IBM Plex Mono">overlap area</text>
+      <text x="505" y="104" text-anchor="middle" font-size="12.5" fill="#6C7078" font-family="IBM Plex Mono">combined area</text>
+      <!-- scale -->
+      <text x="430" y="150" font-size="11.5" fill="#6C7078">0.0 = miss   ·   0.5 = ok   ·   <tspan fill="#067567" font-weight="600">1.0 = perfect</tspan></text>
+      <text x="430" y="172" font-size="11" fill="#9A9C9F">a detection "counts" when IoU clears a threshold (often 0.5)</text>
+    </svg>
+    <figcaption>When someone writes <b>mAP@50</b>, the "50" means: count a detection as correct only if its IoU with a real pothole is at least 0.50.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>Precision &amp; recall — two ways to be wrong</h3>
+    <p>Every detector makes two kinds of mistakes, and they pull against each other:</p>
+    <ul>
+      <li><strong>Precision</strong> — of the boxes it drew, how many were real potholes? Low precision = crying wolf (false alarms).</li>
+      <li><strong>Recall</strong> — of the real potholes, how many did it catch? Low recall = missing real potholes.</li>
+    </ul>
+    <p>A detector that flags <em>everything</em> has perfect recall but terrible precision. One that flags only when 100% certain has high precision but misses a lot (low recall). Good models balance both.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">The two mistakes, seen on one image</div>
+    <svg viewBox="0 0 620 240" font-family="IBM Plex Sans, sans-serif">
+      <!-- scene -->
+      <rect x="30" y="30" width="300" height="180" rx="6" fill="#474d55"/>
+      <!-- real potholes (yellow truth) -->
+      <ellipse cx="110" cy="90" rx="30" ry="17" fill="#20242B"/>
+      <ellipse cx="230" cy="150" rx="34" ry="19" fill="#20242B"/>
+      <ellipse cx="130" cy="170" rx="24" ry="14" fill="#20242B"/>
+      <!-- prediction 1: correct (green over real) -->
+      <rect x="76" y="68" width="68" height="46" fill="none" stroke="#00E6C8" stroke-width="2.5"/>
+      <text x="110" y="62" text-anchor="middle" font-size="9" fill="#00E6C8" font-family="IBM Plex Mono">✓ hit</text>
+      <!-- prediction 2: correct -->
+      <rect x="194" y="128" width="72" height="46" fill="none" stroke="#00E6C8" stroke-width="2.5"/>
+      <text x="230" y="122" text-anchor="middle" font-size="9" fill="#00E6C8" font-family="IBM Plex Mono">✓ hit</text>
+      <!-- false positive: red box on plain road -->
+      <rect x="250" y="55" width="56" height="40" fill="none" stroke="#DD5138" stroke-width="2.5" stroke-dasharray="4 3"/>
+      <text x="278" y="49" text-anchor="middle" font-size="8.5" fill="#ff8a6f" font-family="IBM Plex Mono">false alarm</text>
+      <!-- false negative: missed pothole (dashed yellow) -->
+      <rect x="106" y="156" width="50" height="30" fill="none" stroke="#EBA100" stroke-width="2.5" stroke-dasharray="4 3"/>
+      <text x="131" y="203" text-anchor="middle" font-size="8.5" fill="#f5c451" font-family="IBM Plex Mono">missed</text>
+      <!-- legend -->
+      <g font-family="IBM Plex Sans" font-size="12">
+        <rect x="360" y="46" width="16" height="16" fill="none" stroke="#00E6C8" stroke-width="2.5"/>
+        <text x="384" y="59" fill="#33373D">correct detection (true positive)</text>
+        <rect x="360" y="82" width="16" height="16" fill="none" stroke="#DD5138" stroke-width="2.5" stroke-dasharray="3 2"/>
+        <text x="384" y="95" fill="#33373D">false alarm — hurts <tspan font-weight="600">precision</tspan></text>
+        <rect x="360" y="118" width="16" height="16" fill="none" stroke="#EBA100" stroke-width="2.5" stroke-dasharray="3 2"/>
+        <text x="384" y="131" fill="#33373D">missed one — hurts <tspan font-weight="600">recall</tspan></text>
+        <line x1="360" y1="158" x2="600" y2="158" stroke="#E0DDD3"/>
+        <text x="360" y="180" fill="#6C7078" font-size="11.5">precision = 2 hits ÷ 3 boxes drawn = 0.67</text>
+        <text x="360" y="198" fill="#6C7078" font-size="11.5">recall = 2 found ÷ 3 real potholes = 0.67</text>
+      </g>
+    </svg>
+    <figcaption>Same picture, two different failures. Tuning the confidence threshold later (Ch 07) slides you between these — raise it for fewer false alarms, lower it to miss fewer potholes.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>mAP — the single headline score</h3>
+    <p>Finally, <strong>mAP</strong> (mean Average Precision) rolls precision and recall across all confidence levels into one number from 0 to 1. You'll see two versions:</p>
+    <ul>
+      <li><strong>mAP@50</strong> — the friendly one. Counts a hit at IoU ≥ 0.50 ("roughly right box"). This is your main progress number.</li>
+      <li><strong>mAP@50:95</strong> — the strict one. Averages the score across IoU thresholds from 0.50 all the way to 0.95, so it rewards <em>tight</em> boxes, not just roughly-right ones. Always lower than mAP@50 — don't be alarmed.</li>
+    </ul>
+
+    <h3>Get your numbers</h3>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 6 · evaluate</span><button class="copy" data-code='from ultralytics import YOLO
+
+model = YOLO("runs/detect/pothole_v1/weights/best.pt")
+metrics = model.val()
+
+print(f"mAP@50:    {metrics.box.map50:.3f}")
+print(f"mAP@50:95: {metrics.box.map:.3f}")
+print(f"Precision: {metrics.box.mp:.3f}")
+print(f"Recall:    {metrics.box.mr:.3f}")'>copy</button></div>
+    <pre><code><span class="kw">from</span> ultralytics <span class="kw">import</span> YOLO
+
+<span class="cm"># load YOUR trained model (not yolov8n.pt this time)</span>
+model = <span class="fn">YOLO</span>(<span class="st">"runs/detect/pothole_v1/weights/best.pt"</span>)
+
+<span class="cm"># run it on the validation set and collect scores</span>
+metrics = model.<span class="fn">val</span>()
+
+<span class="fn">print</span>(<span class="st">f"mAP@50:    {metrics.box.map50:.3f}"</span>)
+<span class="fn">print</span>(<span class="st">f"mAP@50:95: {metrics.box.map:.3f}"</span>)
+<span class="fn">print</span>(<span class="st">f"Precision: {metrics.box.mp:.3f}"</span>)
+<span class="fn">print</span>(<span class="st">f"Recall:    {metrics.box.mr:.3f}"</span>)</code></pre>
+  </div>
+  <div class="out">mAP@50:    <span class="hl">0.712</span>
+mAP@50:95: 0.389
+Precision: 0.801
+Recall:    0.634</div>
+
+  <div class="call why">
+    <div class="ct">◆ Is 0.71 good?</div>
+    <p>For 665 images and 50 epochs on the nano model — yes, that's a solid learning result. Context matters more than the number: a research paper might chase 0.90+, but for understanding how this works, 0.71 means your model genuinely learned to see potholes. Want it higher? Ch 09 lists exactly which knobs to turn.</p>
+  </div>
+</section>
+
+<!-- ============ 07 VIDEO ============ -->
+<section id="s7">
+  <span class="chapno">CH 07</span>
+  <h2>Running on a video</h2>
+  <p class="lead-tag">The payoff — your model watching real road footage</p>
+  <div class="prose">
+    <p>You have a trained model. Now the fun part: point it at a video and watch it box every pothole. Remember the mental model from Ch 00 — a video is just frames, and we run the model on each one.</p>
+
+    <h3>A video is a filmstrip</h3>
+  </div>
+
+  <figure>
+    <div class="fig-t">Process one frame at a time, then reassemble</div>
+    <div class="strip">
+      <div class="fr">
+        <div class="fr-img"><div class="fr-box" style="left:30%;top:45%;width:38%;height:32%;"></div><div class="fr-lab" style="left:30%;top:32%;">0.81</div></div>
+        <div class="fr-cap">frame 118</div>
+      </div>
+      <div class="fr">
+        <div class="fr-img"><div class="fr-box" style="left:24%;top:42%;width:44%;height:36%;"></div><div class="fr-lab" style="left:24%;top:28%;">0.86</div></div>
+        <div class="fr-cap">frame 119</div>
+      </div>
+      <div class="fr">
+        <div class="fr-img"><div class="fr-box" style="left:18%;top:40%;width:50%;height:40%;"></div><div class="fr-lab" style="left:18%;top:26%;">0.88</div></div>
+        <div class="fr-cap">frame 120</div>
+      </div>
+      <div class="fr">
+        <div class="fr-img"><div class="fr-box" style="left:10%;top:38%;width:56%;height:44%;"></div><div class="fr-lab" style="left:10%;top:24%;">0.90</div></div>
+        <div class="fr-cap">frame 121</div>
+      </div>
+    </div>
+    <figcaption>As the camera drives closer, the same pothole grows and the box tracks it. We run detection on each frame independently, then write them back out in order as a new video.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>Step 1 — grab a test video</h3>
+    <p>Find dashcam footage on YouTube (search "pothole dashcam" or "road pothole footage"), then download a short clip right into Colab:</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 7 · get a video</span><button class="copy" data-code='!pip install yt-dlp -q
+!yt-dlp -f "best[height<=480]" "PASTE_YOUTUBE_URL" -o road.mp4'>copy</button></div>
+    <pre><code>!pip install yt-dlp -q
+<span class="cm"># download a small (≤480p) copy as road.mp4</span>
+!yt-dlp -f <span class="st">"best[height&lt;=480]"</span> <span class="st">"PASTE_YOUTUBE_URL"</span> -o road.mp4</code></pre>
+  </div>
+  <div class="prose"><p>Or just drag any <code class="inl">.mp4</code> into Colab's file panel on the left.</p>
+
+  <h3>Step 2 — meet OpenCV, the video tool</h3>
+  <p>We use <code class="inl">cv2</code> (OpenCV) to read and write video. Two objects do all the work: <strong>VideoCapture</strong> reads frames in, <strong>VideoWriter</strong> writes frames out. This cell just inspects the video so you see what you're working with:</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 8 · inspect the video</span><button class="copy" data-code='import cv2
+
+cap = cv2.VideoCapture("road.mp4")
+fps    = cap.get(cv2.CAP_PROP_FPS)
+width  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+total  = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+print(f"FPS: {fps}")
+print(f"Size: {width}x{height}")
+print(f"Total frames: {total}")
+
+ret, frame = cap.read()
+print("One frame shape:", frame.shape)
+cap.release()'>copy</button></div>
+    <pre><code><span class="kw">import</span> cv2
+
+cap = cv2.<span class="fn">VideoCapture</span>(<span class="st">"road.mp4"</span>)   <span class="cm"># open the file</span>
+
+fps    = cap.<span class="fn">get</span>(cv2.CAP_PROP_FPS)               <span class="cm"># frames per second</span>
+width  = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_WIDTH))
+height = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_HEIGHT))
+total  = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_COUNT))  <span class="cm"># how many frames</span>
+
+<span class="fn">print</span>(<span class="st">f"FPS: {fps}"</span>)
+<span class="fn">print</span>(<span class="st">f"Size: {width}x{height}"</span>)
+<span class="fn">print</span>(<span class="st">f"Total frames: {total}"</span>)
+
+ret, frame = cap.<span class="fn">read</span>()   <span class="cm"># read ONE frame: ret=success?, frame=image array</span>
+<span class="fn">print</span>(<span class="st">"One frame shape:"</span>, frame.shape)  <span class="cm"># (H, W, 3) — an image tensor!</span>
+cap.<span class="fn">release</span>()          <span class="cm"># always release the file when done</span></code></pre>
+  </div>
+
+  <div class="prose">
+    <p>Notice <code class="inl">frame.shape</code> is <code class="inl">(H, W, 3)</code> — the exact same structure from Ch 04. A video frame is just an image, and an image is just a tensor. It all connects.</p>
+
+    <h3>Step 3 — the full pipeline with a live counter</h3>
+    <p>This is the main cell. It reads every frame, runs your model, draws the boxes, adds a counter overlay, and writes the annotated frames into <code class="inl">output.mp4</code>. Every line is commented — read it top to bottom and you'll follow the whole flow.</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 9 · detect + count on video</span><button class="copy" data-code='import cv2
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/pothole_v1/weights/best.pt")
+
+cap = cv2.VideoCapture("road.mp4")
+fps    = cap.get(cv2.CAP_PROP_FPS)
+width  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+out = cv2.VideoWriter("output.mp4", fourcc, fps, (width, height))
+
+frame_idx = 0
+total_detections = 0
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+    frame_idx += 1
+
+    results = model.predict(frame, conf=0.35, verbose=False)[0]
+    n = len(results.boxes)
+    total_detections += n
+
+    annotated = results.plot()
+
+    cv2.rectangle(annotated, (8, 8), (330, 74), (0, 0, 0), -1)
+    cv2.putText(annotated, f"This frame: {n}", (16, 34),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+    cv2.putText(annotated, f"Total detections: {total_detections}", (16, 62),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 220, 150), 2)
+
+    out.write(annotated)
+
+cap.release()
+out.release()
+print(f"Done. Frames: {frame_idx}, detections: {total_detections}")'>copy</button></div>
+    <pre><code><span class="kw">import</span> cv2
+<span class="kw">from</span> ultralytics <span class="kw">import</span> YOLO
+
+model = <span class="fn">YOLO</span>(<span class="st">"runs/detect/pothole_v1/weights/best.pt"</span>)
+
+<span class="cm"># --- open input, set up output ---</span>
+cap = cv2.<span class="fn">VideoCapture</span>(<span class="st">"road.mp4"</span>)
+fps    = cap.<span class="fn">get</span>(cv2.CAP_PROP_FPS)
+width  = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_WIDTH))
+height = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_HEIGHT))
+
+<span class="cm"># fourcc = the video codec (compression). mp4v = standard MP4.</span>
+fourcc = cv2.<span class="fn">VideoWriter_fourcc</span>(*<span class="st">"mp4v"</span>)
+out = cv2.<span class="fn">VideoWriter</span>(<span class="st">"output.mp4"</span>, fourcc, fps, (width, height))
+
+frame_idx = <span class="nm">0</span>
+total_detections = <span class="nm">0</span>
+
+<span class="kw">while</span> <span class="kw">True</span>:
+    ret, frame = cap.<span class="fn">read</span>()
+    <span class="kw">if not</span> ret:         <span class="cm"># ret is False when frames run out</span>
+        <span class="kw">break</span>
+    frame_idx += <span class="nm">1</span>
+
+    <span class="cm"># run the model on THIS frame. conf=0.35 = min confidence to show.</span>
+    <span class="cm"># [0] because predict returns a list (we passed one image).</span>
+    results = model.<span class="fn">predict</span>(frame, conf=<span class="nm">0.35</span>, verbose=<span class="kw">False</span>)[<span class="nm">0</span>]
+
+    n = <span class="fn">len</span>(results.boxes)   <span class="cm"># how many potholes in this frame</span>
+    total_detections += n
+
+    <span class="cm"># .plot() draws all boxes + labels and returns the image</span>
+    annotated = results.<span class="fn">plot</span>()
+
+    <span class="cm"># draw a black bar, then our own counter text on top</span>
+    cv2.<span class="fn">rectangle</span>(annotated, (<span class="nm">8</span>, <span class="nm">8</span>), (<span class="nm">330</span>, <span class="nm">74</span>), (<span class="nm">0</span>,<span class="nm">0</span>,<span class="nm">0</span>), -<span class="nm">1</span>)
+    cv2.<span class="fn">putText</span>(annotated, <span class="st">f"This frame: {n}"</span>, (<span class="nm">16</span>, <span class="nm">34</span>),
+                cv2.FONT_HERSHEY_SIMPLEX, <span class="nm">0.7</span>, (<span class="nm">255</span>,<span class="nm">255</span>,<span class="nm">255</span>), <span class="nm">2</span>)
+    cv2.<span class="fn">putText</span>(annotated, <span class="st">f"Total detections: {total_detections}"</span>, (<span class="nm">16</span>, <span class="nm">62</span>),
+                cv2.FONT_HERSHEY_SIMPLEX, <span class="nm">0.7</span>, (<span class="nm">0</span>,<span class="nm">220</span>,<span class="nm">150</span>), <span class="nm">2</span>)
+
+    out.<span class="fn">write</span>(annotated)   <span class="cm"># add this frame to output.mp4</span>
+
+cap.<span class="fn">release</span>(); out.<span class="fn">release</span>()
+<span class="fn">print</span>(<span class="st">f"Done. Frames: {frame_idx}, detections: {total_detections}"</span>)</code></pre>
+  </div>
+
+  <div class="prose">
+    <p>Download <code class="inl">output.mp4</code> from the file panel and play it. Boxes, confidence labels, and a live counter — a complete working demo. The single most useful knob here is <code class="inl">conf</code>:</p>
+  </div>
+
+  <table>
+    <tr><th style="width:150px;">Change</th><th>Effect</th></tr>
+    <tr><td><code>conf=0.25</code></td><td>More detections, including shaky/uncertain ones. Fixes "it's missing obvious potholes."</td></tr>
+    <tr><td><code>conf=0.5</code></td><td>Only confident detections. Fixes "it's boxing shadows and cracks."</td></tr>
+    <tr><td><code>imgsz=1280</code> in predict</td><td>Sharper look at small/distant potholes. Slower, but better recall on tiny ones.</td></tr>
+  </table>
+
+  <div class="call oops">
+    <div class="ct">✕ Why "Total detections" is misleading</div>
+    <p>That counter adds up boxes <em>per frame</em>. One real pothole visible for 40 frames counts as 40. So the number balloons and doesn't mean "40 potholes on this road." To count <strong>unique</strong> potholes, the model needs memory across frames — which is exactly what tracking gives us. On to Ch 08.</p>
+  </div>
+</section>
+
+<!-- ============ 08 TRACKING ============ -->
+<section id="s8">
+  <span class="chapno">CH 08</span>
+  <h2>Counting uniquely with tracking</h2>
+  <p class="lead-tag">Give each pothole an identity that persists across frames</p>
+  <div class="prose">
+    <p>Detection alone is <em>forgetful</em> — each frame is judged from scratch, with no idea that the pothole in frame 121 is the same one from frame 120. <strong>Tracking</strong> adds that memory. It assigns each physical pothole a persistent ID and follows it as it moves, so you can count each one exactly once.</p>
+
+    <h3>How tracking links frames</h3>
+    <p>The algorithm we'll use is <strong>ByteTrack</strong>. Its logic is intuitive: between consecutive frames, a real pothole barely moves. So ByteTrack matches each new box to the closest box from the previous frame (using IoU overlap — that ruler again). A strong match keeps the same ID; a box with no match is a new pothole with a fresh ID.</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">Same pothole, same ID — frame after frame</div>
+    <div class="strip">
+      <div class="fr">
+        <div class="fr-img"><div class="fr-box" style="left:40%;top:44%;width:30%;height:26%;"></div><div class="fr-lab" style="left:40%;top:32%;background:#00B39A;">#1</div></div>
+        <div class="fr-cap">frame 60</div>
+      </div>
+      <div class="fr">
+        <div class="fr-img"><div class="fr-box" style="left:34%;top:42%;width:36%;height:30%;"></div><div class="fr-lab" style="left:34%;top:29%;background:#00B39A;">#1</div></div>
+        <div class="fr-cap">frame 61</div>
+      </div>
+      <div class="fr">
+        <div class="fr-img">
+          <div class="fr-box" style="left:26%;top:40%;width:42%;height:34%;"></div><div class="fr-lab" style="left:26%;top:27%;background:#00B39A;">#1</div>
+          <div class="fr-box" style="left:70%;top:20%;width:22%;height:18%;border-color:#EBA100;"></div><div class="fr-lab" style="left:70%;top:9%;background:#EBA100;">#2</div>
+        </div>
+        <div class="fr-cap">frame 62</div>
+      </div>
+      <div class="fr">
+        <div class="fr-img">
+          <div class="fr-box" style="left:16%;top:38%;width:50%;height:40%;"></div><div class="fr-lab" style="left:16%;top:25%;background:#00B39A;">#1</div>
+          <div class="fr-box" style="left:64%;top:22%;width:26%;height:22%;border-color:#EBA100;"></div><div class="fr-lab" style="left:64%;top:10%;background:#EBA100;">#2</div>
+        </div>
+        <div class="fr-cap">frame 63</div>
+      </div>
+    </div>
+    <figcaption>Pothole <b>#1</b> keeps its ID as it grows and drifts left. A second pothole appears in frame 62 and gets a new ID, <b>#2</b>. Unique count so far = 2, no matter how many frames they each span.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>The counting trick: a Python <code class="inl">set</code></h3>
+    <p>To count unique potholes, we collect every ID we ever see into a <strong>set</strong>. A set is a Python collection that automatically ignores duplicates — add <code class="inl">#1</code> forty times and it's still just <code class="inl">{1}</code>. So the number of unique IDs is simply the size of the set. Elegant and exact.</p>
+
+    <h3>The change from Ch 07 is tiny</h3>
+    <p>Swap <code class="inl">model.predict()</code> for <code class="inl">model.track()</code>, add a set, and read the IDs. That's it — the rest is the same loop you already understand.</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">cell 10 · track + count unique</span><button class="copy" data-code='import cv2
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/pothole_v1/weights/best.pt")
+
+cap = cv2.VideoCapture("road.mp4")
+fps    = cap.get(cv2.CAP_PROP_FPS)
+width  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+out = cv2.VideoWriter("output_tracked.mp4", fourcc, fps, (width, height))
+
+seen_ids = set()
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    results = model.track(frame, conf=0.35, persist=True,
+                          tracker="bytetrack.yaml", verbose=False)[0]
+
+    if results.boxes.id is not None:
+        ids = results.boxes.id.int().tolist()
+        seen_ids.update(ids)
+
+    annotated = results.plot()
+    cv2.rectangle(annotated, (8, 8), (360, 46), (0, 0, 0), -1)
+    cv2.putText(annotated, f"Unique potholes: {len(seen_ids)}", (16, 36),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 220, 150), 2)
+    out.write(annotated)
+
+cap.release()
+out.release()
+print(f"Unique potholes encountered: {len(seen_ids)}")'>copy</button></div>
+    <pre><code><span class="kw">import</span> cv2
+<span class="kw">from</span> ultralytics <span class="kw">import</span> YOLO
+
+model = <span class="fn">YOLO</span>(<span class="st">"runs/detect/pothole_v1/weights/best.pt"</span>)
+
+cap = cv2.<span class="fn">VideoCapture</span>(<span class="st">"road.mp4"</span>)
+fps    = cap.<span class="fn">get</span>(cv2.CAP_PROP_FPS)
+width  = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_WIDTH))
+height = <span class="fn">int</span>(cap.<span class="fn">get</span>(cv2.CAP_PROP_FRAME_HEIGHT))
+fourcc = cv2.<span class="fn">VideoWriter_fourcc</span>(*<span class="st">"mp4v"</span>)
+out = cv2.<span class="fn">VideoWriter</span>(<span class="st">"output_tracked.mp4"</span>, fourcc, fps, (width, height))
+
+seen_ids = <span class="fn">set</span>()   <span class="cm"># collects unique IDs; ignores duplicates</span>
+
+<span class="kw">while</span> <span class="kw">True</span>:
+    ret, frame = cap.<span class="fn">read</span>()
+    <span class="kw">if not</span> ret:
+        <span class="kw">break</span>
+
+    <span class="cm"># .track() instead of .predict()</span>
+    <span class="cm"># persist=True  → remember tracks between frames (required)</span>
+    <span class="cm"># tracker=...   → use the ByteTrack algorithm (built in)</span>
+    results = model.<span class="fn">track</span>(frame, conf=<span class="nm">0.35</span>, persist=<span class="kw">True</span>,
+                          tracker=<span class="st">"bytetrack.yaml"</span>, verbose=<span class="kw">False</span>)[<span class="nm">0</span>]
+
+    <span class="cm"># boxes.id holds the track IDs (or None if nothing tracked yet).</span>
+    <span class="cm"># It's a GPU tensor → .int().tolist() turns it into plain ints.</span>
+    <span class="kw">if</span> results.boxes.id <span class="kw">is not</span> <span class="kw">None</span>:
+        ids = results.boxes.id.<span class="fn">int</span>().<span class="fn">tolist</span>()
+        seen_ids.<span class="fn">update</span>(ids)   <span class="cm"># add them all; dupes vanish</span>
+
+    annotated = results.<span class="fn">plot</span>()   <span class="cm"># now labels include IDs, e.g. "pothole 3"</span>
+    cv2.<span class="fn">rectangle</span>(annotated, (<span class="nm">8</span>, <span class="nm">8</span>), (<span class="nm">360</span>, <span class="nm">46</span>), (<span class="nm">0</span>,<span class="nm">0</span>,<span class="nm">0</span>), -<span class="nm">1</span>)
+    cv2.<span class="fn">putText</span>(annotated, <span class="st">f"Unique potholes: {len(seen_ids)}"</span>, (<span class="nm">16</span>, <span class="nm">36</span>),
+                cv2.FONT_HERSHEY_SIMPLEX, <span class="nm">0.7</span>, (<span class="nm">0</span>,<span class="nm">220</span>,<span class="nm">150</span>), <span class="nm">2</span>)
+    out.<span class="fn">write</span>(annotated)
+
+cap.<span class="fn">release</span>(); out.<span class="fn">release</span>()
+<span class="fn">print</span>(<span class="st">f"Unique potholes encountered: {len(seen_ids)}"</span>)</code></pre>
+  </div>
+
+  <div class="prose">
+    <p>Notice the small PyTorch moment: <code class="inl">results.boxes.id</code> is a <em>tensor</em> living on the GPU. Calling <code class="inl">.int().tolist()</code> brings it back to the CPU and converts it into an ordinary Python list of integers you can drop into a set. That's the Ch 01 idea — "GPU numbers have to come home to become plain Python numbers" — showing up in real code.</p>
+  </div>
+
+  <div class="call why">
+    <div class="ct">◆ What this version gives you</div>
+    <p>Boxes that no longer flicker (IDs stabilise them), a label like <code class="inl">pothole 3</code> on each, and a genuine unique count in the corner. This is the difference between a toy and something you could actually report a road's condition with.</p>
+  </div>
+</section>
+
+<!-- ============ 09 RECAP ============ -->
+<section id="s9">
+  <span class="chapno">CH 09</span>
+  <h2>Experiment &amp; recap</h2>
+  <p class="lead-tag">Now make it yours — and see how much you learned</p>
+  <div class="prose">
+    <p>You have a working pipeline. The best learning now comes from turning knobs and watching what changes. Each experiment below teaches an ML intuition you'll carry to every future project. Change one thing at a time, re-run, compare.</p>
+  </div>
+
+  <table>
+    <tr><th style="width:220px;">Try this</th><th>What it teaches you</th></tr>
+    <tr><td>Swap <code>yolov8n.pt</code> → <code>yolov8s.pt</code> and retrain</td><td>The accuracy-vs-speed trade-off. Bigger model, higher mAP, slower inference. You'll <em>feel</em> the trade instead of reading about it.</td></tr>
+    <tr><td>Raise <code>epochs</code> 50 → 100</td><td>Diminishing returns and where a model plateaus. Watch the mAP curve flatten.</td></tr>
+    <tr><td>Train at <code>imgsz=1280</code></td><td>Why resolution matters for small objects. Distant potholes suddenly get caught.</td></tr>
+    <tr><td>Sweep <code>conf</code> = 0.2, 0.4, 0.6 on the video</td><td>The precision/recall dial, live. Low = false alarms, high = misses.</td></tr>
+    <tr><td>Add a Gradio demo (below)</td><td>How to wrap a model in something a non-coder can use.</td></tr>
+  </table>
+
+  <div class="prose">
+    <p>That last one is worth doing — it turns your notebook into a shareable web app with a public link, in about six lines:</p>
+  </div>
+
+  <div class="code">
+    <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="code-label">bonus · a shareable demo</span><button class="copy" data-code='!pip install gradio -q
+import gradio as gr
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/pothole_v1/weights/best.pt")
+
+def detect(img):
+    return model.predict(img, conf=0.35)[0].plot()[:, :, ::-1]  # BGR->RGB
+
+gr.Interface(fn=detect, inputs="image", outputs="image",
+             title="Pothole Detector").launch(share=True)'>copy</button></div>
+    <pre><code>!pip install gradio -q
+<span class="kw">import</span> gradio <span class="kw">as</span> gr
+<span class="kw">from</span> ultralytics <span class="kw">import</span> YOLO
+
+model = <span class="fn">YOLO</span>(<span class="st">"runs/detect/pothole_v1/weights/best.pt"</span>)
+
+<span class="kw">def</span> <span class="fn">detect</span>(img):
+    <span class="cm"># run model, draw boxes, flip BGR->RGB for correct colours</span>
+    <span class="kw">return</span> model.<span class="fn">predict</span>(img, conf=<span class="nm">0.35</span>)[<span class="nm">0</span>].<span class="fn">plot</span>()[:, :, ::-<span class="nm">1</span>]
+
+<span class="cm"># share=True gives you a public URL to send to anyone</span>
+gr.<span class="fn">Interface</span>(fn=detect, inputs=<span class="st">"image"</span>, outputs=<span class="st">"image"</span>,
+             title=<span class="st">"Pothole Detector"</span>).<span class="fn">launch</span>(share=<span class="kw">True</span>)</code></pre>
+  </div>
+
+  <h3>What you actually understand now</h3>
+  <div class="prose">
+    <p>Look back at where you started. You can now explain, from the ground up:</p>
+  </div>
+
+  <figure>
+    <div class="fig-t">From "I copied a notebook" to "I understand the machine"</div>
+    <div class="detect-box" style="padding:20px 22px;background:var(--paper);border:1px dashed var(--detect);">
+      <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+      <span class="detect-tag">skills 1.00</span>
+      <ul style="margin:0;columns:2;column-gap:32px;font-size:14.5px;line-height:1.8;">
+        <li>What a tensor is, and why images are tensors</li>
+        <li>What a model, weights, and a <code class="inl">.pt</code> file are</li>
+        <li>Why GPUs matter and how Colab gives you one</li>
+        <li>How YOLO finds objects in a single glance</li>
+        <li>Why transfer learning needs so little data</li>
+        <li>How labels are stored as normalized coordinates</li>
+        <li>The training loop: loss, backprop, gradient descent</li>
+        <li>What overfitting is and how to spot it</li>
+        <li>IoU, precision, recall, and mAP — for real</li>
+        <li>How video becomes frames and back again</li>
+        <li>Detection vs tracking, and unique counting</li>
+        <li>How to wrap it all in a shareable demo</li>
+      </ul>
+    </div>
+    <figcaption>That is the actual foundation of applied computer vision. The specific task was potholes — but this same shape (data → train → evaluate → infer → deploy) is <b>every</b> vision project you'll ever build.</figcaption>
+  </figure>
+
+  <div class="call why">
+    <div class="ct">◆ Where to go next</div>
+    <p>Want masks instead of boxes (to measure pothole <em>area</em>)? Everything transfers — swap to <code class="inl">yolov8n-seg.pt</code> and a segmentation dataset; the training and video loops barely change. Want it on your phone? Export with <code class="inl">model.export(format="tflite")</code>. You now have the mental model to pick up either without getting lost.</p>
+  </div>
+</section>
+
+<!-- ============ GLOSSARY ============ -->
+<section id="gloss">
+  <span class="chapno">＋ REF</span>
+  <h2>Glossary</h2>
+  <p class="lead-tag">Every term from this guide, in one place</p>
+  <div class="gloss">
+    <div class="gitem"><div class="gterm">tensor</div><div class="gdef">A multi-dimensional array of numbers — PyTorch's basic data type. Images, boxes, and model weights are all tensors.</div></div>
+    <div class="gitem"><div class="gterm">weights</div><div class="gdef">The millions of adjustable numbers inside a model. Training tunes them; a <code class="inl">.pt</code> file stores them.</div></div>
+    <div class="gitem"><div class="gterm">PyTorch</div><div class="gdef">The deep-learning framework everything runs on. YOLO is built on top of it.</div></div>
+    <div class="gitem"><div class="gterm">GPU / CUDA</div><div class="gdef">Hardware that does thousands of calculations in parallel, making training fast. CUDA is NVIDIA's system for using it.</div></div>
+    <div class="gitem"><div class="gterm">YOLO</div><div class="gdef">"You Only Look Once" — a fast object-detection model that finds all objects in one pass over the image.</div></div>
+    <div class="gitem"><div class="gterm">inference</div><div class="gdef">Using a trained model to make predictions on new data (as opposed to training it).</div></div>
+    <div class="gitem"><div class="gterm">transfer learning</div><div class="gdef">Starting from a model already trained on lots of data, then adapting it to your task. Needs far less data.</div></div>
+    <div class="gitem"><div class="gterm">epoch</div><div class="gdef">One full pass through the entire training dataset.</div></div>
+    <div class="gitem"><div class="gterm">batch</div><div class="gdef">A small group of images processed together in one step. Faster and steadier than one at a time.</div></div>
+    <div class="gitem"><div class="gterm">loss</div><div class="gdef">A single number measuring how wrong the model's predictions are. Training tries to minimise it.</div></div>
+    <div class="gitem"><div class="gterm">backpropagation</div><div class="gdef">Working backward through the network to find how much each weight contributed to the loss.</div></div>
+    <div class="gitem"><div class="gterm">gradient descent</div><div class="gdef">Nudging every weight slightly downhill to reduce loss. Repeated thousands of times.</div></div>
+    <div class="gitem"><div class="gterm">learning rate</div><div class="gdef">How big each downhill step is. Too big overshoots; too small is slow. YOLO sets it for you.</div></div>
+    <div class="gitem"><div class="gterm">overfitting</div><div class="gdef">When a model memorises training data instead of learning the general pattern — great train score, poor validation score.</div></div>
+    <div class="gitem"><div class="gterm">IoU</div><div class="gdef">Intersection over Union — overlap between two boxes ÷ their combined area. 1.0 = perfect match.</div></div>
+    <div class="gitem"><div class="gterm">precision</div><div class="gdef">Of the boxes the model drew, the fraction that were correct. Low precision = false alarms.</div></div>
+    <div class="gitem"><div class="gterm">recall</div><div class="gdef">Of the real objects present, the fraction the model found. Low recall = missed objects.</div></div>
+    <div class="gitem"><div class="gterm">mAP</div><div class="gdef">mean Average Precision — the headline accuracy score (0–1). mAP@50 is lenient; mAP@50:95 is strict.</div></div>
+    <div class="gitem"><div class="gterm">confidence (conf)</div><div class="gdef">How sure the model is about a detection. The <code class="inl">conf</code> threshold hides detections below a cutoff.</div></div>
+    <div class="gitem"><div class="gterm">NMS</div><div class="gdef">Non-Maximum Suppression — removes duplicate overlapping boxes, keeping the most confident. Built into YOLO.</div></div>
+    <div class="gitem"><div class="gterm">OpenCV (cv2)</div><div class="gdef">The library for reading, editing, and writing images and video. Loads images in BGR order.</div></div>
+    <div class="gitem"><div class="gterm">tracking / ByteTrack</div><div class="gdef">Following the same object across frames with a persistent ID, enabling unique counting.</div></div>
+  </div>
+</section>
+
+<footer>
+  <div class="hr-note">POTHOLE DETECTION · A LEARN-BY-DOING GUIDE</div>
+  <p style="margin-top:10px;">Built for understanding, not just copying. Every diagram, metric, and line of code here maps to a real idea you can now explain. Rerun the cells, change the numbers, break things, fix them — that's how the intuition sticks.</p>
+</footer>
+
+</main>
+
+<script>
+  // scroll progress bar
+  var bar = document.getElementById('progress');
+  function upd(){
+    var h = document.documentElement;
+    var scrolled = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+    bar.style.width = scrolled + '%';
+  }
+  window.addEventListener('scroll', upd, {passive:true});
+  window.addEventListener('resize', upd);
+  upd();
+
+  // copy buttons
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var code = btn.getAttribute('data-code') || '';
+      navigator.clipboard.writeText(code).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'copied ✓';
+        setTimeout(function(){ btn.textContent = old; }, 1400);
+      }).catch(function(){
+        btn.textContent = 'select & copy';
+      });
+    });
+  });
+</script>
+</body>
+</html>
